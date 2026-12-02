@@ -1,6 +1,7 @@
 {
   "fsc_press": {
     "seen": [
+      "path:88289",
       "path:88286",
       "path:88283",
       "path:88281",
@@ -1223,6 +1224,13 @@
   },
   "assembly_bill": {
     "seen": [
+      "PRC_3A36F335E7C14BE1BBCC79BDF1FAF7",
+      "PRC_48EF2FA475A54563B98769FE325F66",
+      "PRC_4BECB1B42D2D4A4585C1EF6A956843",
+      "PRC_527728A2252749D782606AD848062B",
+      "PRC_542B8546F65D4124BC378520B5AF51",
+      "PRC_598BE529D2F245D490503A877AB907",
+      "PRC_5B83297D2E854B25B3BF27CC4F510B",
       "PRC_947B313C51A749D7A6E736ABB483DD",
       "PRC_268145733FEB442382832A44369A39",
       "PRC_B4B688C06D0E4B69899FDD848DD755",
@@ -1285,13 +1293,6 @@
       "PRC_76AB8C4353094B6680F1BC120B1391",
       "PRC_58BDA820E4A4438E8B4A6B90A9427D",
       "PRC_09621C9F1ADE4D649167ABF9CA3D58",
-      "PRC_5B83297D2E854B25B3BF27CC4F510B",
-      "PRC_4BECB1B42D2D4A4585C1EF6A956843",
-      "PRC_598BE529D2F245D490503A877AB907",
-      "PRC_48EF2FA475A54563B98769FE325F66",
-      "PRC_542B8546F65D4124BC378520B5AF51",
-      "PRC_3A36F335E7C14BE1BBCC79BDF1FAF7",
-      "PRC_527728A2252749D782606AD848062B",
       "PRC_A28C1DE2A0D84F249A64C6928097E5",
       "PRC_A6425B9D1434454D8459B84B71DBDC",
       "PRC_V2D5D1C1C0B5Z1A0H0I3G5H4F6G3E5",
@@ -4800,13 +4801,13 @@
     "pending_detail": {
       "PRC_57ADD3FE326C4C4E8C6804D17EE44A": {
         "first_seen_at": "2026-10-23T00:11:22Z",
-        "attempts": 371,
+        "attempts": 372,
         "title": "지방교부세법 일부개정법률안 (임이자의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_57ADD3FE326C4C4E8C6804D17EE44A",
         "date": "2026-10-22",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
+        "last_attempt_at": "2026-12-02T00:24:45Z"
       },
       "PRC_A2A6I0J8H2G0G1E1F5N7O5M7K1L5K6": {
         "first_seen_at": "2026-10-30T00:14:41Z",
@@ -4887,76 +4888,6 @@
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
         "last_attempt_at": "2026-12-02T00:13:46Z"
-      },
-      "PRC_5B83297D2E854B25B3BF27CC4F510B": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "조세특례제한법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_5B83297D2E854B25B3BF27CC4F510B",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_4BECB1B42D2D4A4585C1EF6A956843": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "농어촌특별세법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_4BECB1B42D2D4A4585C1EF6A956843",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_598BE529D2F245D490503A877AB907": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "종합부동산세법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_598BE529D2F245D490503A877AB907",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_48EF2FA475A54563B98769FE325F66": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "법인세법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_48EF2FA475A54563B98769FE325F66",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_542B8546F65D4124BC378520B5AF51": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "국세기본법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_542B8546F65D4124BC378520B5AF51",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_3A36F335E7C14BE1BBCC79BDF1FAF7": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "관세법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_3A36F335E7C14BE1BBCC79BDF1FAF7",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
-      },
-      "PRC_527728A2252749D782606AD848062B": {
-        "first_seen_at": "2026-12-01T00:15:09Z",
-        "attempts": 13,
-        "title": "부가가치세법 일부개정법률안(대안) (재정경제기획위원장)",
-        "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_527728A2252749D782606AD848062B",
-        "date": "2026-12-01",
-        "status": "pending",
-        "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-01T09:09:49Z"
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
