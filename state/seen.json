@@ -849,6 +849,9 @@
   },
   "fss_sanction": {
     "seen": [
+      "exam:202400005_2",
+      "exam:202400016_3",
+      "exam:202400003_5",
       "exam:202600337_1",
       "exam:202500581_1",
       "exam:202500582_1",
@@ -1003,6 +1006,7 @@
   },
   "fss_mgmt_notice": {
     "seen": [
+      "file:202400005_13_261204 신한은행 수시검사 경영유의 등 공개안.pdf",
       "file:202400003_14_한국투자증권_경영유의사항 등 공개안.pdf",
       "file:202600314_11_(서울)애큐온저축은행 경영유의사항 등 공개안.pdf",
       "file:202600396_11_누버거버먼자산운용㈜에 대한 수시검사 경영유의사항 공개안.pdf",
@@ -4985,13 +4989,13 @@
       },
       "PRC_F36C30AC80C14FCA824E69B5A78ABD": {
         "first_seen_at": "2026-11-26T00:14:32Z",
-        "attempts": 85,
+        "attempts": 86,
         "title": "상법 일부개정법률안 (김용민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_F36C30AC80C14FCA824E69B5A78ABD",
         "date": "2026-11-25",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-04T06:24:07Z"
+        "last_attempt_at": "2026-12-04T07:09:14Z"
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
