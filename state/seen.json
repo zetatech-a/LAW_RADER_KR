@@ -849,6 +849,10 @@
   },
   "fss_sanction": {
     "seen": [
+      "exam:202400008_1",
+      "exam:202400007_2",
+      "exam:202400511_1",
+      "exam:202400006_3",
       "exam:202400004_2",
       "exam:202300828_2",
       "exam:202300827_2",
@@ -1009,6 +1013,11 @@
   },
   "fss_mgmt_notice": {
     "seen": [
+      "file:202600275_11_에스에스지페이먼츠_개선사항_공개안F.pdf",
+      "file:202400007_13_제재내용 공개안(경영유의등)_하나은행.pdf",
+      "file:202400511_12_261204 조치내용 공개안_경영유의사항 등_수협은행.pdf",
+      "file:202400006_14_농협은행 수시검사 경영유의사항 등 공시.pdf",
+      "file:202600267_11_비바리퍼블리카_개선사항 공개안_F.pdf",
       "file:202400004_13_제재내용 공개안(경영유의개선)_국민은행_최종.pdf",
       "file:202400016_12_제재내용 공개 표준안(경영유의개선)_삼성증권.pdf",
       "file:202300828_13_261204_KB증권_경영유의사항 공개안.pdf",
@@ -4996,13 +5005,13 @@
       },
       "PRC_F36C30AC80C14FCA824E69B5A78ABD": {
         "first_seen_at": "2026-11-26T00:14:32Z",
-        "attempts": 86,
+        "attempts": 87,
         "title": "상법 일부개정법률안 (김용민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_F36C30AC80C14FCA824E69B5A78ABD",
         "date": "2026-11-25",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-04T07:09:14Z"
+        "last_attempt_at": "2026-12-04T07:54:32Z"
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
