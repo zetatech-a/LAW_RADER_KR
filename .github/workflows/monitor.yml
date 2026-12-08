@@ -51,9 +51,6 @@ jobs:
           echo "job_started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
       - uses: actions/checkout@v7
-        with:
-          # main 직접 push용 배포 키 (룰셋 우회 대상). 비밀이 없으면 빈 값이라 기존처럼 GITHUB_TOKEN을 쓴다.
-          ssh-key: ${{ secrets.MAIN_PUSH_DEPLOY_KEY }}
 
       - uses: actions/setup-python@v7
         with:
