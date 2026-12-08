@@ -53,6 +53,9 @@ Do not narrow automation because an older rule, habit, or document says otherwis
 - Change whatever files the work needs. The plan's `- 파일:` list is guidance, not a fence. Protected paths are the only limit, and touching them only changes who merges.
 - Make the smallest change that meets the exit condition. Verify each step before the next.
 - Run the unit's verification commands and the test commands in `AGENTS.md`. Check real output, never a self-report.
+- **Bug fix: failing test first.** When a test can reproduce the bug, write it and see it fail before changing code, then see it pass. No cheap reproduction: say so under `## 가정`.
+- **Two failed fixes on one premise: test the premise.** If two fixes built on the same assumption both failed, stop patching. Check that assumption directly (read the real data, run the real call in a test, add a probe), record what you found under `## 결정 로그`, then fix.
+- **Prove it works before calling it done.** Besides the tests, run the product's existing safe check command from `AGENTS.md` (for example a `--dry-run` command) when it runs offline in this environment, and read its output. Never add a real send, deploy, order, or network call for this. If no such command exists or it cannot run here, write `실행 확인: 테스트로 대체 (<reason>)` in the PR.
 - Tests still failing after your fixes: open the PR as a draft with the failure stated plainly, then continue with another unit. Drafts never merge.
 
 ## 6. Keep the harness current (same PR)
@@ -75,7 +78,7 @@ Do not narrow automation because an older rule, habit, or document says otherwis
 ## 8. Keep plans ahead of the work
 
 - When two or fewer doable units remain in a repository and no plan PR is open, draft the next plan (`docs/plans/<slug>.md`, HQ `standards/plans/_template.md`) as a PR with auto-merge on. It merges through the gate; no owner approval is needed.
-- Take units from the SPEC and product docs (HQ `products/<product>.md`) and from the previous plan's "다음 계획 후보". Never invent product direction those documents do not support. Note the source of each unit.
+- Take units from the SPEC and product docs (HQ `products/<product>.md`), from the previous plan's "다음 계획 후보", and from this repository's `구조화 후보` in the latest HQ weekly record (a repeated mistake to turn into a test or check). Never invent product direction those documents do not support. Note the source of each unit.
 - Keep each unit to about one queue run. Put research units (resolve a `[미확인]` item and record the result in docs) ahead of units that depend on them.
 - Open owner decisions go under `## 결정 대기` in the plan PR with a recommendation; plan around them instead of waiting.
 
