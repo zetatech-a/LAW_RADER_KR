@@ -1,0 +1,29 @@
+{
+  "allowed_authors": [
+    "zetatech-a"
+  ],
+  "protected_paths": [
+    "src/notifier.py",
+    "src/subscription.py",
+    "src/state.py",
+    "state/**",
+    "config.yaml",
+    "cloudflare-subscription/**",
+    "google-apps-script/**",
+    "scripts/check_subscription_api.py",
+    ".env.example"
+  ],
+  "protected_sections": {
+    "AGENTS.md": [
+      "Autonomy",
+      "Hard boundaries"
+    ],
+    ".claude/skills/issue-to-pr/SKILL.md": [
+      "Never"
+    ]
+  },
+  "required_reviewers": [
+    "chatgpt-codex-connector[bot]"
+  ],
+  "review_timeout_hours": 24
+}
