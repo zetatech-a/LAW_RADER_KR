@@ -68,6 +68,7 @@ Do not narrow automation because an older rule, habit, or document says otherwis
   - `## 결정 로그` (3–8 rows: 무엇 | 왜 | 증거 | 결과), `## 가정`, `## 결정 대기` (or "없음"), `## 자동화 영향` (넓힘 / 유지 / 축소 제안).
 - Enable auto-merge right away: `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/ccr/auto_merge -f merge_method=squash`. The ruleset merges only after `merge-gate` and CI pass on the head. `merge-gate-rerun` re-runs the gate after Codex reviews and every 4 hours; a missing review stops blocking after `review_timeout_hours`.
 - PR touches a protected path or section: still open it, skip auto-merge, comment "소유자 병합 필요: <path or section>", and move on.
+- Auto-merge cannot be enabled because the repository has no active ruleset (HTTP 422 "Protected branch rules not configured"; repositories whose operating workflows push to `main`): leave it off and comment "룰셋 없음: 다음 대기열 실행이 게이트 통과 후 병합". The next queue run merges the PR with `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha=<head>` only when `merge-gate` and `test` succeeded on that head SHA (see Never).
 - If time remains: check CI and Codex on the current head. If Codex reviewed an older commit, comment `@codex review`. Fix real findings; reply to the rest with a concrete disproof; resolve each thread.
 - Do not wait for the merge. Anything left is the next run's first job.
 
