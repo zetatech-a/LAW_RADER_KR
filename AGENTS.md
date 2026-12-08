@@ -63,7 +63,8 @@ python -m src.main --dry-run --debug --only fss_press # one source, verbose
 
 ## Autonomy
 
-- Default: proceed and merge. Agent PRs enable auto-merge and merge when `merge-gate` and CI (`test`) pass (HQ `decisions/2026-12-08-automation-v3-autonomy-first.md`).
+- Default: proceed and merge. Agent PRs merge when `merge-gate` and CI (`test`) pass on the PR head (HQ `decisions/2026-12-08-automation-v3-autonomy-first.md`).
+- This repository has no ruleset because its operating workflows push to `main`, so GitHub auto-merge cannot be enabled (HTTP 422). Leave it off: the HQ plan queue merges a passing PR through the merge API, and never while `monitor.yml` is running (HQ `playbooks/runbooks/plan-queue.md` section 2).
 - The owner steers through product docs, vetoes with the `hold` label or a revert, and merges PRs that touch `.github/` or the protected paths in `.github/merge-gate.json`.
 - Never wait for approval and never stop for ambiguity: choose the reversible option, record it under `## 가정`, and put owner questions under `## 결정 대기`.
 - Never perform irreversible external actions in a run: real email sends, `python -m src.main` without `--dry-run`, Worker/D1/Apps Script deploys, `scripts/check_subscription_api.py` against production, data deletion, force-push. Build the code and docs, then list the action under `## 결정 대기`.
