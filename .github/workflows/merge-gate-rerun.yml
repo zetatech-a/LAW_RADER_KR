@@ -1,0 +1,85 @@
+name: merge-gate-rerun
+
+# merge-gate를 다시 돌려, PR을 열 때 켜 둔 자동 병합이 사람이나 다음 대기열 실행 없이 끝나게 한다.
+# 원본: zetatech-development-hq standards/github/workflows/merge-gate-rerun.yml
+# 결정: zetatech-development-hq decisions/2026-12-08-automation-v3-autonomy-first.md
+#
+# 언제:
+# - Codex 리뷰·요약 코멘트가 달리면 그 PR의 마지막 merge-gate를 재실행 (리뷰는 보통 첫 판정 뒤에 달림)
+# - 4시간마다: 자동 병합이 켜진 열린 PR 중 merge-gate가 실패로 남은 것을 재실행
+#   (리뷰 대기 시간 초과, 놓친 이벤트를 사람 없이 풀기 위해)
+# 보안: 판정은 하지 않는다. 기존 merge-gate 실행(pull_request_target, 기준 브랜치의 스크립트)을 재실행만 한다.
+# PR 코드를 체크아웃하거나 실행하지 않는다. 리뷰 이벤트는 Codex 봇이 쓴 것에만 반응한다.
+
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rerun-after-review:
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       github.event.comment.user.login == 'chatgpt-codex-connector[bot]') ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.user.login == 'chatgpt-codex-connector[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: 마지막 merge-gate 실행 재실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          for _ in $(seq 1 20); do
+            # pull_request_target 실행의 head_sha는 PR head다 (2026-12-07 sentinel-agent#14 실행 47784466503에서 확인)
+            run=$(gh api "repos/$REPO/actions/workflows/merge-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=1" \
+              --jq '.workflow_runs[0] | select(.) | "\(.id) \(.status) \(.conclusion)"')
+            if [ -z "$run" ]; then echo "merge-gate 실행 없음 (head $head)"; exit 0; fi
+            read -r id status conclusion <<<"$run"
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then echo "이미 통과"; exit 0; fi
+              gh api -X POST "repos/$REPO/actions/runs/$id/rerun"
+              echo "재실행: run $id ($conclusion)"; exit 0
+            fi
+            sleep 20
+          done
+          echo "merge-gate가 끝나지 않아 재실행하지 않음"
+
+  rerun-stale:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: 자동 병합이 켜진 열린 PR의 실패한 merge-gate 재실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          prs=$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.draft == false and .auto_merge != null) | .head.sha')
+          for head in $prs; do
+            run=$(gh api "repos/$REPO/actions/workflows/merge-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=1" \
+              --jq '.workflow_runs[0] | select(.) | "\(.id) \(.status) \(.conclusion)"')
+            [ -z "$run" ] && continue
+            read -r id status conclusion <<<"$run"
+            if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
+              gh api -X POST "repos/$REPO/actions/runs/$id/rerun" && echo "재실행: run $id (head $head)"
+            fi
+          done
