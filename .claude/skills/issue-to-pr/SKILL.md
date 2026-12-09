@@ -77,10 +77,22 @@ Do not narrow automation because an older rule, habit, or document says otherwis
 
 ## 8. Keep plans ahead of the work
 
-- When two or fewer doable units remain in a repository and no plan PR is open, draft the next plan (`docs/plans/<slug>.md`, HQ `standards/plans/_template.md`) as a PR with auto-merge on. It merges through the gate; no owner approval is needed.
-- Take units from the SPEC and product docs (HQ `products/<product>.md`), from the previous plan's "다음 계획 후보", and from this repository's `구조화 후보` in the latest HQ weekly record (a repeated mistake to turn into a test or check). Never invent product direction those documents do not support. Note the source of each unit.
-- Keep each unit to about one queue run. Put research units (resolve a `[미확인]` item and record the result in docs) ahead of units that depend on them.
-- Open owner decisions go under `## 결정 대기` in the plan PR with a recommendation; plan around them instead of waiting.
+When two or fewer doable units remain in a repository and no plan PR is open, draft the next plan (`docs/plans/<slug>.md`, HQ `standards/plans/_template.md`) as a PR with auto-merge on. It merges through the gate; no owner approval is needed. Do these steps in order, in the same run (HQ `decisions/2026-12-09-plan-quality-layer.md`).
+
+1. **Look back.** If this repository has a previous plan, judge its exit condition and success line as 달성 / 미달 / 판단 불가, with evidence (merged PRs, measured values). Carry unfinished work into the new plan. Write this under `## 이전 계획 회고`.
+2. **Gather evidence.** Read only these: the product charter (HQ `products/<product>.md` § 헌장; without one, the product doc), the SPEC and product docs, the previous plan's `다음 계획 후보`, this repository's `## Lessons`, its `구조화 후보` in the latest HQ weekly record, open issues, and the failed workflow runs of the last 4 weeks. Do not trawl old PRs or conversations.
+3. **Propose a direction.** Write 2–3 genuinely different directions. For each: the charter metric it moves, expected effect, cost, risk. Pick one and a scope mode (확장 / 선택 확장 / 유지 / 축소). A direction may go beyond what the docs list when the charter allows it and evidence supports it. It never contradicts the charter's mission or non-goals. Write a success line with one date and one number, and a stop line. Put all of this under `## 방향 메모`, with the charter version and its non-goals quoted (reviewers in the product repository cannot read HQ).
+4. **Riskiest premise first.** List the premises the plan depends on. When an unverified premise could sink the plan, make U1 a research unit that tests it.
+5. **Draft the units.** Each unit is about one queue run, research units come before units that depend on them, and each unit names its source. When two or more owner-merge PRs are already open in the repository, put agent-mergeable units first so work keeps flowing.
+6. **Independent review.** Start one fresh subagent with no conversation context. Give it only the plan file, the charter, and HQ `standards/plans/review-rubric.md`. It reviews in rubric order: product, consistency, engineering (always last). Keep only findings it supports with a quote or a check.
+7. **Settle the findings** by class (rubric section 0):
+   - mechanical: fix it.
+   - taste: decide, and record the choice.
+   - 전제 도전 (the direction or a charter line looks wrong): never adopt it silently. Keep the plan on the conservative variant and add a `## 결정 대기` item. If it points at the charter itself, also do step 9.
+   Record every finding and its outcome under `## 계획 검토`.
+8. **Keep outside ideas.** A good idea the charter does not allow is not discarded: list it under `## 다음 계획 후보` tagged `헌장 밖`, with its evidence. The weekly record surfaces these.
+9. **Charter signals.** The charter's mission, users, success metrics, and non-goals are protected (owner merge). When the review or the look-back shows a charter signal (rubric section 4, C1–C5), open a separate HQ PR titled `헌장 개정 제안: <product>` with the evidence, current and proposed text, alternatives (keep / change / remove), effect on open plans, and the version bump. If this run cannot reach HQ, put the proposal under `## 결정 대기` tagged `헌장`. Never wait for it: keep planning under the current charter. A non-goal that restricts process, quality, testing, review, or automation is a charter defect (C4); propose removing it.
+10. Open owner decisions go under `## 결정 대기` with a recommendation; plan around them instead of waiting.
 
 ## 9. If the run stops early
 

@@ -104,6 +104,11 @@ Used by automated pull request reviewers (Codex, Claude). Flag only these; leave
 - Flag any SMTP/TLS connection that does not verify the server certificate and hostname (e.g. `starttls()` without a verifying `context`).
 - Flag any path where a subscription API failure falls back to sending to all of `MAIL_TO`, or where recipient addresses or subscriber identifiers reach logs or exception messages.
 
+### Plans (`docs/plans/**`)
+- Flag a plan direction or unit that contradicts the charter quoted in its `## 방향 메모` (mission or non-goals), or a unit whose cited source does not exist or does not say what the plan claims.
+- Flag exit conditions or success lines that cannot be checked: no number, command, or observable state.
+- Flag a plan that lacks `## 방향 메모` or `## 계획 검토` (or `## 이전 계획 회고` when an earlier plan exists), or that drops a 전제 도전 finding without a `## 결정 대기` item (HQ `standards/plans/review-rubric.md`).
+
 ## Definition of done
 
 - `python -m pytest -q` passes.
