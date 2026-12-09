@@ -25,6 +25,9 @@ class EmailConfig:
     # 메일 하단 '수신 기관 설정' 링크. 구독 기능이 켜졌을 때만 채워지며, 비어 있으면
     # 링크를 싣지 않는다(= 기존 메일 출력 그대로).
     preferences_url: str = ""
+    # 실행 중에 채우는 의안 구역 안내(이월·보호장치). 설정 파일에서 읽지 않는다.
+    # 비어 있으면 메일 출력은 기존과 같다.
+    carry_over_notice: str = ""
 
     @property
     def max_attach_bytes(self) -> int:

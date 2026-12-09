@@ -138,7 +138,7 @@ def test_config_exposes_assembly_batch_defaults():
     cfg = load_config("config.yaml").llm.assembly_batch
     assert cfg.enabled is True
     assert cfg.batch_size == 25
-    assert cfg.max_bills == 75
+    assert cfg.max_bills == 100
     assert cfg.max_input_chars_per_bill == 20000
     assert cfg.max_batch_chars == 250000
     assert cfg.max_output_tokens == 16384

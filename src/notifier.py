@@ -522,11 +522,25 @@ def _header_lines(total: int, updates: int, src_count: int) -> tuple[str, str]:
     return f"{_UPDATE_HEADING} {updates}건", _UPDATE_NOTICE
 
 
+def _has_assembly(posts_by_source: dict[str, list[Post]]) -> bool:
+    return any(
+        p.source_key == ASSEMBLY_SOURCE_KEY
+        for posts in posts_by_source.values()
+        for p in posts
+    )
+
+
+def _carry_notice_for(posts_by_source: dict[str, list[Post]], notice: str) -> str:
+    """의안 이월 안내는 **의안이 실린 메일에만** 싣는다(의안을 고르지 않은 구독자 제외)."""
+    return notice if notice and _has_assembly(posts_by_source) else ""
+
+
 def build_html(
     posts_by_source: dict[str, list[Post]],
     detail_updates_by_source: dict[str, list[Post]] | None = None,
     *,
     preferences_url: str = "",
+    carry_over_notice: str = "",
 ) -> str:
     """다이제스트 HTML.
 
@@ -557,6 +571,17 @@ def build_html(
         "</td></tr>",
         "<tr><td style='padding:18px 16px 6px;background:#f8fafc'>",
     ]
+
+    notice = _carry_notice_for(posts_by_source, carry_over_notice)
+    if notice:
+        # ── 의안 이월 안내. 이번 메일이 하루치 전부가 아니라는 사실을 먼저 알린다.
+        parts.append(
+            "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' "
+            "style='border-collapse:collapse;margin:0 0 12px'><tr>"
+            "<td style='padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;"
+            "border-radius:6px;font-size:12px;line-height:1.6;color:#1e3a8a'>"
+            f"{_esc(notice)}</td></tr></table>"
+        )
 
     parts.extend(_source_sections(posts_by_source))
 
@@ -655,6 +680,7 @@ def build_text(
     detail_updates_by_source: dict[str, list[Post]] | None = None,
     *,
     preferences_url: str = "",
+    carry_over_notice: str = "",
 ) -> str:
     """다이제스트 text/plain 파트. HTML 파트와 같은 의미를 전달해야 한다."""
     updates = detail_updates_by_source or {}
@@ -672,6 +698,10 @@ def build_text(
         # 업데이트만 있는 메일을 '신규 게시물 0건'으로 시작하지 않는다.
         lines.append(f"{_UPDATE_HEADING} {updates_total}건")
         lines.append(f"{_UPDATE_NOTICE}\n")
+
+    notice = _carry_notice_for(posts_by_source, carry_over_notice)
+    if notice:
+        lines.append(f"※ {notice}")
 
     lines.extend(_text_sections(posts_by_source))
 
@@ -796,9 +826,24 @@ def send_digest(
     msg["To"] = formataddr((cfg.from_name, cfg.mail_from))
     # 구독 기능이 꺼져 있으면 빈 문자열이라 기존과 같은 본문이 나온다.
     prefs_url = getattr(cfg, "preferences_url", "")
-    msg.set_content(build_text(posts_by_source, updates, preferences_url=prefs_url))
+    # 의안 이월 안내(실행 중에 main 이 채움). 비어 있으면 기존 출력과 같다.
+    carry_notice = getattr(cfg, "carry_over_notice", "")
+    msg.set_content(
+        build_text(
+            posts_by_source,
+            updates,
+            preferences_url=prefs_url,
+            carry_over_notice=carry_notice,
+        )
+    )
     msg.add_alternative(
-        build_html(posts_by_source, updates, preferences_url=prefs_url), subtype="html"
+        build_html(
+            posts_by_source,
+            updates,
+            preferences_url=prefs_url,
+            carry_over_notice=carry_notice,
+        ),
+        subtype="html",
     )
 
     # 첨부 (용량 상한 내에서만)

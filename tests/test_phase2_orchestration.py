@@ -768,15 +768,20 @@ def test_baseline_run_does_not_queue_anything(tmp_path, monkeypatch):
 
 
 # ==========================================================================
-# §5. 신규 상한 초과분은 이번 Phase 의 큐 대상이 아니다
+# §5. 신규 상한 초과분은 상세 재조회 큐 대상이 아니다
 #
-# 의안의 상한은 Phase 3 에서 소스별 override(max_new_per_run=75)로 올라갔다. 상한이
-# 무엇이든 '초과분은 seen 처리하되 큐에는 넣지 않는다'는 계약은 그대로다.
+# 의안의 상한은 소스별 override(max_new_per_run=100)다. 2026-12-09 부터 상한 밖의
+# 정상 신규는 seen 처리(=영구 누락)하지 않고 다음 실행으로 이월한다
+# (tests/test_carry_over.py). 어느 쪽이든 '초과분은 이번 실행의 재조회 큐에 넣지
+# 않는다'는 계약은 그대로다.
 # ==========================================================================
 def test_overflow_items_are_not_queued(tmp_path, monkeypatch):
-    from src import main as main_mod
+    from datetime import datetime, timedelta, timezone
 
-    bills = [_bill(f"PRC_{i:03d}") for i in range(90)]
+    today = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
+    bills = [_bill(f"PRC_{i:03d}") for i in range(130)]
+    for b in bills:
+        b.date = today
     path = _seed_state(tmp_path, seen=["seed"])
     ctx = _run(
         tmp_path, monkeypatch, state_path=path,
@@ -784,12 +789,29 @@ def test_overflow_items_are_not_queued(tmp_path, monkeypatch):
         statuses={b.post_id: (S.PENDING, "") for b in bills},
     )
     assert ctx.rc == 0
-    # 의안 상한(75)까지만 발송·상세수집되고, 그 75건만 큐에 들어간다.
-    assert len(ctx.news) == 75
-    assert len(ctx.queue) == 75
-    assert len(ctx.seen) == 91                   # seed + 90건 전부 seen 처리(기존 동작)
-    overflow = {b.post_id for b in bills[75:]}
+    # 의안 상한(100)까지만 발송·상세수집되고, 그 100건만 큐에 들어간다.
+    assert len(ctx.news) == 100
+    assert len(ctx.queue) == 100
+    overflow = {b.post_id for b in bills[100:]}
     assert overflow.isdisjoint(set(ctx.queue))
+    # 초과분은 seen 이 아니라 이월 큐에 남는다(다음 실행에서 발송).
+    assert overflow.isdisjoint(ctx.seen)
+    assert set(ctx.state.deferred_new(ASSEMBLY_SOURCE_KEY)) == overflow
+
+
+def test_overflow_of_stale_bills_keeps_the_old_protection(tmp_path, monkeypatch):
+    """제안일이 오래된 의안(과거분 의심)은 이월하지 않고 예전처럼 seen 처리한다."""
+    bills = [_bill(f"PRC_{i:03d}") for i in range(110)]   # date=2026-08-24 (오래됨)
+    path = _seed_state(tmp_path, seen=["seed"])
+    ctx = _run(
+        tmp_path, monkeypatch, state_path=path,
+        new_assembly=bills,
+        statuses={b.post_id: (S.AVAILABLE, "본문") for b in bills},
+    )
+    assert ctx.rc == 0
+    assert len(ctx.news) == 100
+    assert len(ctx.seen) == 111                  # seed + 110건 전부 seen(보호 동작)
+    assert ctx.state.deferred_new(ASSEMBLY_SOURCE_KEY) == {}
 
 
 # ==========================================================================
@@ -822,8 +844,8 @@ def test_O2_other_sources_are_still_capped_at_the_global_50(tmp_path, monkeypatc
     assert len(ctx.news) == 50
 
 
-def test_O3_assembly_processes_up_to_75(tmp_path, monkeypatch):
-    bills = [_bill(f"PRC_{i:03d}") for i in range(75)]
+def test_O3_assembly_processes_up_to_100(tmp_path, monkeypatch):
+    bills = [_bill(f"PRC_{i:03d}") for i in range(100)]
     path = _seed_state(tmp_path, seen=["seed"])
     ctx = _run(
         tmp_path, monkeypatch, state_path=path,
@@ -831,7 +853,7 @@ def test_O3_assembly_processes_up_to_75(tmp_path, monkeypatch):
         statuses={b.post_id: (S.AVAILABLE, "제안이유 본문") for b in bills},
     )
     assert ctx.rc == 0
-    assert len(ctx.news) == 75
+    assert len(ctx.news) == 100
 
 
 def test_O3b_boolean_source_override_does_not_become_a_cap_of_one(tmp_path, monkeypatch):

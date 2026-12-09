@@ -29,7 +29,10 @@ from dataclasses import dataclass, field
 
 from .models import Post, ProposalContentStatus
 from .scrapers.assembly import (
+    DETAIL_RETRY_FRESH_SEC,
     DETAIL_RETRY_INTERVAL_SEC,
+    DETAIL_RETRY_LONG_WAIT_INTERVAL_SEC,
+    DETAIL_RETRY_LONG_WAIT_SEC,
     DETAIL_RETRY_MAX_PER_RUN,
     _DETAIL,
     _canonical_detail_url,
@@ -61,6 +64,10 @@ class QueuedBill:
     @property
     def last_attempt_ts(self) -> float | None:
         return parse_ts(self.last_attempt_at)
+
+    @property
+    def first_seen_ts(self) -> float | None:
+        return parse_ts(self.first_seen_at)
 
 
 def load_queue(state: State, source_key: str) -> list[QueuedBill]:
@@ -104,27 +111,57 @@ def select_due(
     now_ts: float,
     interval_sec: float,
     max_per_run: int,
+    fresh_sec: float = 0.0,
+    long_wait_sec: float = 0.0,
+    long_wait_interval_sec: float = 0.0,
 ) -> DueSelection:
     """재조회 대상 선정.
 
     - interval_sec: 같은 의안을 다시 시도하기 전 최소 간격(초). 0 이면 매 실행 허용.
     - max_per_run:  한 실행에서 처리할 최대 건수. 0 이면 건수 상한 없음
                     (그래도 scraper 의 detail_budget_sec / 연속실패 브레이커는 적용된다).
+    - fresh_sec:    최초 등록 후 이 기간 안의 항목을 먼저 처리한다. 0 이면 우선순위 없음.
+                    몇 주째 등록 대기인 항목이 회당 슬롯을 차지해 갓 실패한 의안의 복구
+                    (= '의안 상세 업데이트' 발송)가 밀리는 것을 막는다.
+    - long_wait_sec / long_wait_interval_sec:
+                    최초 등록 후 long_wait_sec 가 지난 항목은 interval_sec 대신
+                    long_wait_interval_sec 간격으로만 재시도한다(삭제하지 않는다).
+                    둘 중 하나라도 0 이면 늦추지 않는다.
 
-    순서는 결정적이다: 마지막 시도가 오래된 것 먼저, 같으면 BILL_ID 사전순.
-    시각을 읽을 수 없는 항목은 '가장 오래된 것'으로 보아 먼저 처리한다 — 판독 불가를
+    순서는 결정적이다: (fresh_sec 가 있으면) 최근 등록 항목 먼저, 그다음 마지막 시도가
+    오래된 것 먼저, 같으면 BILL_ID 사전순. 시각을 읽을 수 없는 항목은 '가장 오래된
+    것'으로 보아 먼저 처리하고, 등록 시각을 읽을 수 없으면 늦추지 않는다 — 판독 불가를
     이유로 재조회를 영구히 미루면 누락 방지라는 목적에 반한다.
     """
     due: list[QueuedBill] = []
     deferred = 0
     for item in queue:
         last = item.last_attempt_ts
-        if interval_sec > 0 and last is not None and (now_ts - last) < interval_sec:
+        wait = interval_sec
+        first = item.first_seen_ts
+        if (
+            long_wait_sec > 0
+            and long_wait_interval_sec > 0
+            and first is not None
+            and (now_ts - first) >= long_wait_sec
+        ):
+            wait = max(interval_sec, long_wait_interval_sec)
+        if wait > 0 and last is not None and (now_ts - last) < wait:
             deferred += 1
             continue
         due.append(item)
 
-    due.sort(key=lambda q: (q.last_attempt_ts if q.last_attempt_ts is not None else float("-inf"), q.bill_id))
+    def _is_fresh(q: QueuedBill) -> bool:
+        first = q.first_seen_ts
+        return fresh_sec > 0 and first is not None and (now_ts - first) < fresh_sec
+
+    due.sort(
+        key=lambda q: (
+            0 if _is_fresh(q) else 1,
+            q.last_attempt_ts if q.last_attempt_ts is not None else float("-inf"),
+            q.bill_id,
+        )
+    )
     selected = due if max_per_run <= 0 else due[:max_per_run]
     return DueSelection(
         selected=list(selected),
@@ -144,6 +181,25 @@ def retry_limits(scraper) -> tuple[float, int]:
     interval = getattr(scraper, "detail_retry_interval_sec", DETAIL_RETRY_INTERVAL_SEC)
     per_run = getattr(scraper, "detail_retry_max_per_run", DETAIL_RETRY_MAX_PER_RUN)
     return float(interval), int(per_run)
+
+
+def retry_priorities(scraper) -> dict[str, float]:
+    """select_due 의 우선순위·장기 대기 간격 인자(스크래퍼 설정, 없으면 코드 기본값)."""
+    return {
+        "fresh_sec": float(
+            getattr(scraper, "detail_retry_fresh_sec", DETAIL_RETRY_FRESH_SEC)
+        ),
+        "long_wait_sec": float(
+            getattr(scraper, "detail_retry_long_wait_sec", DETAIL_RETRY_LONG_WAIT_SEC)
+        ),
+        "long_wait_interval_sec": float(
+            getattr(
+                scraper,
+                "detail_retry_long_wait_interval_sec",
+                DETAIL_RETRY_LONG_WAIT_INTERVAL_SEC,
+            )
+        ),
+    }
 
 
 def build_post(
@@ -219,6 +275,9 @@ class RetryOutcome:
     recovered: list[Post] = field(default_factory=list)
     # 여전히 미확보인 항목 — 큐에 남기고 진단 메타데이터만 갱신한다.
     still_queued: list[Post] = field(default_factory=list)
+    # 시간예산이 이미 소진돼 **요청을 보내지 않은** 항목. 시도가 아니므로 상태·시도
+    # 횟수·마지막 시도 시각을 바꾸지 않는다(등록 대기를 '실패'로 덮어쓰지 않는다).
+    budget_skipped: list[Post] = field(default_factory=list)
 
     @property
     def attempted(self) -> int:
@@ -317,6 +376,13 @@ def retry_bills(
         if post.proposal_status is ProposalContentStatus.AVAILABLE:
             log.info("의안 상세 재조회 — AVAILABLE 복구 bill=%s", item.bill_id)
             outcome.recovered.append(post)
+        elif getattr(post, "budget_skipped", False):
+            log.info(
+                "의안 상세 재조회 — 시간예산 소진으로 요청 없이 건너뜀(상태 유지 %s) bill=%s",
+                item.status or "unknown",
+                item.bill_id,
+            )
+            outcome.budget_skipped.append(post)
         else:
             log.info(
                 "의안 상세 재조회 — 여전히 %s bill=%s",
@@ -327,7 +393,7 @@ def retry_bills(
 
     log.info(
         "의안 상세 재조회 집계 — queued=%d attempted=%d recovered=%d pending=%d "
-        "failed=%d deferred_by_interval=%d cap_deferred=%d",
+        "failed=%d deferred_by_interval=%d cap_deferred=%d deferred_by_budget=%d",
         selection.queued,
         outcome.attempted,
         len(outcome.recovered),
@@ -335,6 +401,7 @@ def retry_bills(
         outcome.failed,
         selection.deferred_by_interval,
         selection.capped,
+        len(outcome.budget_skipped),
     )
     return outcome
 
