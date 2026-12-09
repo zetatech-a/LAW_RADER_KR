@@ -23,10 +23,10 @@ python -m src.main --dry-run --debug --only fss_press # one source, verbose
 
 ### New-post detection and state
 - The first run for a source records a baseline only and sends nothing. Never send historical backlog.
-- Never backfill past `seen` items automatically; backfill is a separate explicit task.
+- Never backfill past `seen` items automatically; backfill is a separate explicit task: an owner-approved id list under `backfill/` applied with `scripts/backfill_unsee.py` (README "누락분 보충 발송"), merged while `monitor.yml` is idle.
 - Assembly bills over the per-run cap (`max_new_per_run`) are carried over to the next run (`deferred_new`), never marked `seen` unsent. Carried bills are not `seen`; commit them like `seen` (only after email succeeds). Keep the backlog guard: over `carry_over_anomaly_threshold` new bills, or a proposal date older than `carry_over_max_age_days`, keeps the old drop behavior and must surface as `::error`.
 - Keep `llm.assembly_batch.max_bills` at least the assembly `max_new_per_run`, or bills inside the cap go out without an AI summary.
-- `state/seen.json` is written atomically and committed by the workflow. Never hand-edit it.
+- `state/seen.json` is written atomically and committed by the workflow. Never hand-edit it; the only exception is the scripted backfill above.
 - Respect `enabled: false` and `--only`: never contact a source the operator excluded, including the background re-fetch queue. Skip the re-fetch queue when SMTP is unavailable.
 
 ### Assembly bill details (`ProposalContentStatus`)
