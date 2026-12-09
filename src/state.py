@@ -157,6 +157,23 @@ class State:
         if baselined:
             entry["baselined"] = True
 
+    def unsee(self, source_key: str, post_ids: list[str]) -> list[str]:
+        """seen 목록에서 id 를 뺀다 — **명시적 보충 발송 전용**(scripts/backfill_unsee.py).
+
+        다음 실행의 목록 수집이 이 글들을 다시 '신규'로 잡아 일반 경로(상세 수집 →
+        AI 요약 → 발송 → seen 확정)로 보낸다. 자동 경로에서 부르지 않는다
+        (AGENTS.md: 과거 seen 을 자동으로 되살리지 않는다). 실제로 뺀 id 를 돌려준다.
+        """
+        entry = self._entry_ro(source_key)
+        existing = entry.get("seen")
+        if not isinstance(existing, list):
+            return []
+        drop = set(post_ids)
+        removed = [x for x in existing if x in drop]
+        if removed:
+            entry["seen"] = [x for x in existing if x not in drop]
+        return removed
+
     # --- 상세 재조회 큐 ---
     def pending_detail(self, source_key: str) -> dict[str, dict]:
         """소스의 재조회 큐 스냅샷(복사본).
