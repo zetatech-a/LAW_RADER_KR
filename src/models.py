@@ -106,6 +106,12 @@ class Post:
     proposal_status: ProposalContentStatus = ProposalContentStatus.UNKNOWN
     # 판정 근거(로그·디버그용). 메일에는 싣지 않는다.
     proposal_note: str = ""
+    # 의안 전용: 상세 수집 **시간예산 소진**으로 요청을 한 번도 보내지 못했는가.
+    # proposal_status 는 기존 계약대로 ERROR 로 남고(4가지 상태는 그대로), 이 표시는
+    # main 이 '다음 실행으로 이월'할지, 재조회 큐가 '시도 없음'으로 건너뛸지를 판단하는
+    # 데만 쓴다. 연속실패 브레이커(전면 장애)로 막힌 경우는 False 다 — 장애는 이월하지
+    # 않고 기존처럼 ERROR 로 발송한다.
+    budget_skipped: bool = False
 
     @property
     def uid(self) -> str:

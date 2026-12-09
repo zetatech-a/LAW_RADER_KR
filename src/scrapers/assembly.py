@@ -104,6 +104,15 @@ _SUMMARY_SELECTORS = (_BILLINFO_SUMMARY_SELECTOR, "#prntSummary", "#summaryConte
 #   DETAIL_RETRY_MAX_PER_RUN   한 실행에서 처리할 기존 큐 항목 최대 수. 0=건수 상한 없음
 DETAIL_RETRY_INTERVAL_SEC = 1800.0
 DETAIL_RETRY_MAX_PER_RUN = 10
+#   DETAIL_RETRY_FRESH_SEC           최초 등록 후 이 기간 안의 항목을 먼저 처리한다(초).
+#                                    오래 등록 대기인 항목이 회당 슬롯을 독점해 갓 실패한
+#                                    의안의 복구가 밀리는 것을 막는다. 0=우선순위 없음
+#   DETAIL_RETRY_LONG_WAIT_SEC       최초 등록 후 이 기간이 지난 항목은 아래 간격으로만
+#                                    재시도한다(삭제하지 않는다). 0=늦추지 않음
+#   DETAIL_RETRY_LONG_WAIT_INTERVAL_SEC  위 항목의 재시도 최소 간격(초)
+DETAIL_RETRY_FRESH_SEC = 3 * 24 * 3600.0
+DETAIL_RETRY_LONG_WAIT_SEC = 14 * 24 * 3600.0
+DETAIL_RETRY_LONG_WAIT_INTERVAL_SEC = 24 * 3600.0
 
 
 class SummaryRequestError(ValueError):
@@ -601,7 +610,23 @@ class AssemblyBillScraper(BaseScraper):
         self.detail_retry_max_per_run = int(
             ex.get("detail_retry_max_per_run", DETAIL_RETRY_MAX_PER_RUN)
         )
+        self.detail_retry_fresh_sec = float(
+            ex.get("detail_retry_fresh_sec", DETAIL_RETRY_FRESH_SEC)
+        )
+        self.detail_retry_long_wait_sec = float(
+            ex.get("detail_retry_long_wait_sec", DETAIL_RETRY_LONG_WAIT_SEC)
+        )
+        self.detail_retry_long_wait_interval_sec = float(
+            ex.get(
+                "detail_retry_long_wait_interval_sec",
+                DETAIL_RETRY_LONG_WAIT_INTERVAL_SEC,
+            )
+        )
         self._detail_deadline: float | None = None
+        # 마지막 차단 사유. "breaker"(연속 실패 = 전면 장애) / "budget"(시간예산 소진) / "".
+        # 시간예산 소진은 장애가 아니라 물량 문제이므로, main 이 그 의안을 다음 실행으로
+        # 이월할 수 있게 post.budget_skipped 로 구분해 알린다.
+        self._block_kind = ""
         self._consecutive_failures = 0
         self._breaker_note = ""
         # 마지막 상세 작업(enrich)이 끝난 monotonic 시각. 아직 한 번도 하지 않았으면 None.
@@ -739,7 +764,11 @@ class AssemblyBillScraper(BaseScraper):
         blocked = self._detail_blocked()
         if blocked:
             self._set_status(post, ProposalContentStatus.ERROR, blocked)
+            # 요청을 보내지 않았다. 시간예산 소진이면 이월 가능 표시를 남긴다
+            # (연속실패 브레이커 = 전면 장애는 기존처럼 ERROR 로 발송한다).
+            post.budget_skipped = self._block_kind == "budget"
             return
+        post.budget_skipped = False
 
         try:
             self._fill_proposal_reason(post)
@@ -775,6 +804,7 @@ class AssemblyBillScraper(BaseScraper):
         """
         limit = self.detail_max_consecutive_failures
         if limit > 0 and self._consecutive_failures >= limit:
+            self._block_kind = "breaker"
             if not self._breaker_note:
                 self._breaker_note = (
                     f"상세 수집 연속 실패 {self._consecutive_failures}건 — "
@@ -788,12 +818,19 @@ class AssemblyBillScraper(BaseScraper):
             if self._detail_deadline is None:
                 self._detail_deadline = now + self.detail_budget_sec
             elif now >= self._detail_deadline:
+                self._block_kind = "budget"
                 if not self._breaker_note:
                     self._breaker_note = (
                         f"상세 수집 시간예산({self.detail_budget_sec:.0f}초) 소진 — "
                         "남은 의안은 요청 없이 ERROR 로 둡니다."
                     )
-                    log.error("[%s] %s", self.key, self._breaker_note)
+                    # 장애가 아니라 물량 신호다. 신규 의안은 main 이 다음 실행으로 이월하고
+                    # (budget_skipped), 재조회 큐 항목은 시도 없이 그대로 남는다.
+                    log.warning(
+                        "[%s] %s (신규 의안은 다음 실행으로 이월될 수 있습니다)",
+                        self.key,
+                        self._breaker_note,
+                    )
                 return self._breaker_note
         return ""
 

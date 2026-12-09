@@ -12,6 +12,13 @@ state/seen.json 구조:
         "status": "pending", "attempts": 1,
         "first_seen_at": "...", "last_attempt_at": "...", "note": "..."
       }
+    },
+    "deferred_new": {               # (선택) 아직 알리지 않은 신규의 이월 큐(의안 전용)
+      "<post_id>": {
+        "title": "...", "url": "...", "date": "...",
+        "reason": "cap" | "budget", "budget_deferrals": 0,
+        "first_deferred_at": "...", "last_deferred_at": "..."
+      }
     }
   },
   ...
@@ -39,6 +46,14 @@ excluded_detail_ids 도 **선택 키**다(없으면 빈 목록). 운영자가 "�
 등록은 exclude_detail() 하나로만 한다 — 제외 등록과 큐 제거를 한 번에 처리해
 '제외됐는데 큐에는 남은' 불일치 상태를 만들지 않기 위함이다.
 
+deferred_new 는 pending_detail 과 **반대 방향**의 큐다.
+  pending_detail = "알렸지만(seen) 상세가 아직 없다"
+  deferred_new   = "아직 알리지 않았다(seen 아님) — 다음 실행에서 신규로 보낸다"
+의안은 하루치가 다음 날 아침 한 번에 들어오므로, 실행당 상한(max_new_per_run)이나
+상세 시간예산을 넘는 신규를 seen 으로 버리지 않고 여기 남겨 다음 실행이 먼저
+처리한다. seen 에 넣지 않으므로 '알렸다'는 의미는 그대로 지켜지고, 메일 성공 후에만
+seen 으로 옮겨진다(undefer_new). 이 키도 선택 키라 없는 파일은 빈 큐로 읽힌다.
+
 큐에는 상세 재조회에 필요한 최소 스냅샷(title/url/date)만 담는다. 본문·첨부·요약은
 넣지 않는다 — state 파일은 매 실행 커밋되는 저장소 파일이고, 알림에 필요한 것은
 '다시 조회할 주소'와 '복구 알림에 쓸 원래 제목/날짜'뿐이다.
@@ -65,6 +80,9 @@ PENDING_DETAIL_KEY = "pending_detail"
 
 # 상세 재조회 영구 제외 목록이 들어가는 source entry 키.
 EXCLUDED_DETAIL_KEY = "excluded_detail_ids"
+
+# 아직 알리지 않은 신규의 이월 큐가 들어가는 source entry 키.
+DEFERRED_NEW_KEY = "deferred_new"
 
 
 def seen_limit(source_key: str) -> int | None:
@@ -243,6 +261,68 @@ class State:
         entry["note"] = note
         entry["attempts"] = _as_int(entry.get("attempts")) + 1
         entry["last_attempt_at"] = now or utcnow_iso()
+
+    # --- 신규 이월 큐(아직 알리지 않은 신규) ---
+    def deferred_new(self, source_key: str) -> dict[str, dict]:
+        """이월 큐 스냅샷(복사본, 저장 순서 유지). 깨져 있으면 빈 dict."""
+        raw = self._entry_ro(source_key).get(DEFERRED_NEW_KEY)
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            k: dict(v)
+            for k, v in raw.items()
+            if isinstance(k, str) and k and isinstance(v, dict)
+        }
+
+    def defer_new(
+        self,
+        source_key: str,
+        post_id: str,
+        *,
+        title: str = "",
+        url: str = "",
+        date: str = "",
+        reason: str = "",
+        budget_skipped: bool = False,
+        now: str | None = None,
+    ) -> None:
+        """아직 알리지 않은 신규를 다음 실행으로 넘긴다(seen 은 건드리지 않는다).
+
+        이미 있으면 스냅샷·사유만 갱신하고 first_deferred_at 은 유지한다.
+        budget_deferrals 는 '시간예산 소진으로 요청조차 못 하고 넘긴 횟수'다 — 이 값이
+        상한에 닿으면 main 이 더 넘기지 않고 ERROR 로 발송한다(무한 이월 방지).
+        """
+        ts = now or utcnow_iso()
+        queue = self._entry(source_key).get(DEFERRED_NEW_KEY)
+        if not isinstance(queue, dict):
+            queue = {}
+            self._entry(source_key)[DEFERRED_NEW_KEY] = queue
+        entry = queue.get(post_id)
+        if not isinstance(entry, dict):
+            entry = {"first_deferred_at": ts, "budget_deferrals": 0}
+            queue[post_id] = entry
+        entry.setdefault("first_deferred_at", ts)
+        entry["title"] = title
+        entry["url"] = url
+        entry["date"] = date
+        entry["reason"] = reason
+        entry["budget_deferrals"] = _as_int(entry.get("budget_deferrals")) + (
+            1 if budget_skipped else 0
+        )
+        entry["last_deferred_at"] = ts
+
+    def undefer_new(self, source_key: str, post_ids) -> None:
+        """이월 큐에서 제거(발송 완료 또는 의도적 폐기). 비면 키를 지운다."""
+        entry = self._data.get(source_key)
+        if not isinstance(entry, dict):
+            return
+        queue = entry.get(DEFERRED_NEW_KEY)
+        if not isinstance(queue, dict):
+            return
+        for post_id in post_ids:
+            queue.pop(post_id, None)
+        if not queue:
+            entry.pop(DEFERRED_NEW_KEY, None)
 
     def unqueue_detail(self, source_key: str, post_id: str) -> None:
         """상세를 사용자에게 전달 완료 → 큐에서 제거."""

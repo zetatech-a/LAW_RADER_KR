@@ -24,13 +24,15 @@ python -m src.main --dry-run --debug --only fss_press # one source, verbose
 ### New-post detection and state
 - The first run for a source records a baseline only and sends nothing. Never send historical backlog.
 - Never backfill past `seen` items automatically; backfill is a separate explicit task.
+- Assembly bills over the per-run cap (`max_new_per_run`) are carried over to the next run (`deferred_new`), never marked `seen` unsent. Carried bills are not `seen`; commit them like `seen` (only after email succeeds). Keep the backlog guard: over `carry_over_anomaly_threshold` new bills, or a proposal date older than `carry_over_max_age_days`, keeps the old drop behavior and must surface as `::error`.
+- Keep `llm.assembly_batch.max_bills` at least the assembly `max_new_per_run`, or bills inside the cap go out without an AI summary.
 - `state/seen.json` is written atomically and committed by the workflow. Never hand-edit it.
 - Respect `enabled: false` and `--only`: never contact a source the operator excluded, including the background re-fetch queue. Skip the re-fetch queue when SMTP is unavailable.
 
 ### Assembly bill details (`ProposalContentStatus`)
 - Keep the four states distinct: `AVAILABLE` / `PENDING` (normal response, proposal text not yet published) / `ERROR` / `UNKNOWN`. Counting `PENDING` as failure, or downgrading an `ERROR` condition to `PENDING`, hides real breakage.
 - Before adopting proposal text, the bill ID from the form, the request URL, and the final response URL must all match. If evidence disagrees, do not send the request; mark `ERROR`.
-- Keep the detail-stage circuit breaker (consecutive-failure cap and time budget). On trip, remaining bills become `ERROR` without requests and email still goes out.
+- Keep the detail-stage circuit breaker (consecutive-failure cap and time budget). When the consecutive-failure cap trips (outage), remaining bills become `ERROR` without requests and email still goes out. When the time budget runs out (volume), new bills not yet requested are carried over to the next run (`deferred_new`) at most `detail_budget_max_deferrals` times (default 2), then sent as `ERROR`; queued re-fetch items are skipped without changing their status or attempts.
 
 ### LLM (Gemini)
 - Email must always go out. Any summary failure falls back to the cleaned excerpt.
@@ -93,6 +95,7 @@ Used by automated pull request reviewers (Codex, Claude). Flag only these; leave
 
 ### Alert correctness
 - Flag any path that can email historical backlog (missing baseline handling) or backfill past `seen` items.
+- Flag any path that marks assembly bills `seen` without sending them outside the backlog guard (anomaly threshold / stale proposal date), or that commits `deferred_new` before the email succeeds.
 - Flag changes that blur `PENDING` and `ERROR`, or adopt proposal text without the bill-ID evidence match.
 
 ### Delivery and secrets
@@ -113,5 +116,7 @@ Used by automated pull request reviewers (Codex, Claude). Flag only these; leave
 - Code, identifiers, commit messages: English. README, comments, and email text: Korean (existing style).
 
 ## Lessons (append when an agent repeats a mistake)
+
+- 2026-12-09: don't treat a source's normal daily batch as "state mismatch" and mark the overflow `seen` (lost 66+ bills) / carry it over and keep the drop path only for backlog signals, with a visible `::error`.
 
 <!-- 형식: - YYYY-MM-DD: <하지 말 것 / 대신 할 것> -->

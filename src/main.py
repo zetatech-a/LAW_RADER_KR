@@ -28,13 +28,25 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import logging
 import math
+import os
 import sys
 import time
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
+from .carry_over import (
+    REASON_BUDGET,
+    REASON_CAP,
+    CarrySettings,
+    build_notice,
+    load_carried,
+    plan_batch,
+    split_budget_skipped,
+)
 from .config import SourceConfig, load_config
 from .detail_retry import (
     NOTE_MAX_CHARS,
@@ -44,6 +56,7 @@ from .detail_retry import (
     log_long_waiters,
     retry_bills,
     retry_limits,
+    retry_priorities,
     select_due,
 )
 from .fetcher import Fetcher
@@ -61,6 +74,9 @@ from .subscription import SubscriptionError, resolve_recipient_groups, send_grou
 from .summarizer import ai_target_count, summarize_posts
 
 log = logging.getLogger("law_rader")
+
+# 이월 판단(제안일이 오래됐는가)의 '오늘'은 한국 날짜로 본다(의안 제안일이 KST).
+_KST = timezone(timedelta(hours=9))
 
 # 이보다 오래 큐에 남은 항목은 경고로 드러낸다. **삭제하지는 않는다** — 자동 만료는
 # 명시적 운영 정책이 정해지기 전까지 하지 않는다(알림 기회를 조용히 지우지 않는다).
@@ -90,6 +106,38 @@ class _DetailStats:
             self.pending += 1
         elif ok:
             self.succeeded += 1
+
+
+@dataclass
+class _CarryRun:
+    """이번 실행의 의안 이월 결과. state 반영은 메일 성공 후에만 한다(seen 과 같은 규칙).
+
+    메일이 실패하면 아무것도 반영하지 않는다 — 이번 신규는 seen 이 아니므로 다음 실행의
+    목록 수집에 다시 잡히고, 기존 이월분은 큐에 그대로 남아 같은 판단을 다시 받는다.
+    """
+
+    # (Post, 사유, 시간예산 소진 여부) — 다음 실행으로 넘길 것
+    defer: list[tuple[Post, str, bool]] = field(default_factory=list)
+    # 이월 큐에서 지울 ID(이번에 발송됐거나, 보호장치로 버렸거나, 이미 알린 고아 항목)
+    undefer: list[str] = field(default_factory=list)
+    found_new: int = 0          # 이번 목록에서 잡힌 신규(이월분 제외)
+    carried_in: int = 0         # 이번 발송에 포함된 이월분
+    carried_out_cap: int = 0    # 상한 초과로 넘긴 수
+    carried_out_budget: int = 0 # 시간예산 소진으로 넘긴 수
+    dropped: int = 0            # 보호장치로 발송 없이 seen 처리한 수
+    anomaly: bool = False
+    sent: int = 0               # 이번 메일에 실린 의안 수
+
+    @property
+    def carried_out(self) -> int:
+        return self.carried_out_cap + self.carried_out_budget
+
+    @property
+    def active(self) -> bool:
+        return bool(
+            self.found_new or self.carried_in or self.carried_out or self.dropped
+            or self.defer or self.undefer
+        )
 
 
 def parse_args(argv=None):
@@ -145,6 +193,21 @@ def run(argv=None) -> int:
     assembly_source_name = ""
     assembly_selected = False
 
+    # 아직 알리지 않은 의안 신규의 이월 큐(상한·시간예산 초과분). 이미 알렸거나(seen)
+    # 더 다루지 않기로 했거나(영구 제외) 재조회 큐에 있는 ID 는 다시 보내지 않는다.
+    carried_bills, carry_orphans = load_carried(
+        state,
+        ASSEMBLY_SOURCE_KEY,
+        exclude=(
+            state.seen_ids(ASSEMBLY_SOURCE_KEY)
+            | state.excluded_detail_ids(ASSEMBLY_SOURCE_KEY)
+            | {item.bill_id for item in assembly_queue}
+        ),
+    )
+    carry = _CarryRun(undefer=list(carry_orphans))
+    if carry_orphans:
+        log.info("의안 이월 큐 정리 대상 %d건(이미 알린 의안·주소 없음)", len(carry_orphans))
+
     posts_by_source: dict[str, list[Post]] = {}
     # 발송 대상 신규 ID (소스별). 메일 성공 후에만 seen 처리한다. 발송 전에 미리
     # 기록하면, 뒤 소스의 기준선 즉시저장이 이 ID들까지 디스크에 써버려 메일 실패 시
@@ -187,7 +250,7 @@ def run(argv=None) -> int:
                 # 운영: 이미 아는 것과 대조해 신규만, 경계까지 최대 max_pages 페이지 훑음.
                 result = scraper.collect(
                     cfg.fetch.list_limit,
-                    _known_ids(state, src.key, assembly_queue),
+                    _known_ids(state, src.key, assembly_queue, carried_bills),
                     cfg.fetch.max_pages,
                 )
             else:
@@ -230,16 +293,75 @@ def run(argv=None) -> int:
 
         new_posts = result.posts  # collect 가 이미 seen 과 대조해 신규만 반환
 
-        if not new_posts:
+        is_assembly = src.key == ASSEMBLY_SOURCE_KEY
+        carried_posts = (
+            [c.to_post(source_key=src.key, source_name=src.name) for c in carried_bills]
+            if is_assembly
+            else []
+        )
+
+        if not new_posts and not carried_posts:
             log.info("[%s] 신규 없음 (조회 %d건)", src.key, result.scanned)
             continue
 
         # 폭주 안전장치: 한 번에 비정상적으로 많은 신규가 잡히면(상태 불일치 등) 수백 건의
         # 상세/첨부를 내려받아 실행이 폭주하는 것을 막는다. 최신 cap 건만 상세수집·발송하고,
         # 나머지는 seen 처리한다(전부 seen 처리하므로 다음 실행에 재발생하지 않음).
+        #
+        # 의안은 예외다: 하루치가 다음 날 아침 한 번에 들어오는 것이 정상이므로 상한 밖을
+        # 버리지 않고 다음 실행으로 넘긴다(src/carry_over.py). 과거분 폭주 보호는
+        # 이상 대량(anomaly_threshold)·오래된 제안일(max_age_days) 기준으로 유지한다.
         cap = _source_new_cap(src, cfg.fetch.max_new_per_source)
         all_new_ids = [p.post_id for p in new_posts]
-        if len(new_posts) > cap:
+        carry_settings = CarrySettings.from_extra(src.extra, src.key) if is_assembly else None
+        if is_assembly:
+            plan = plan_batch(
+                carried_posts,
+                new_posts,
+                cap=cap,
+                settings=carry_settings,
+                today=datetime.now(_KST).date(),
+            )
+            carry.found_new = len(new_posts)
+            carry.anomaly = plan.anomaly
+            carry.dropped = len(plan.dropped)
+            carry.carried_out_cap = len(plan.deferred)
+            carried_ids = {p.post_id for p in carried_posts}
+            for p in plan.deferred:
+                if p.post_id not in carried_ids:
+                    carry.defer.append((p, REASON_CAP, False))
+            # 이월분이 상한 밖에 남으면 큐에 그대로 둔다(defer 불필요 — 갱신할 것이 없다).
+            carry.undefer.extend(p.post_id for p in plan.dropped if p.post_id in carried_ids)
+            log.info(
+                "[%s] 신규 %d건 + 이월 %d건 → 이번 실행 %d건(이월분 %d건), 다음 실행 이월 %d건, "
+                "보호장치 폐기 %d건 (상한 %d)",
+                src.key,
+                len(new_posts),
+                len(carried_posts),
+                len(plan.selected),
+                plan.carried_selected,
+                len(plan.deferred),
+                len(plan.dropped),
+                cap,
+            )
+            if plan.dropped:
+                log.error(
+                    "[%s] 의안 %d건을 발송 없이 seen 처리합니다(%s) — 상태 불일치·과거분 유입 "
+                    "여부를 확인하세요. 필요하면 별도 보충 발송으로 처리합니다.",
+                    src.key,
+                    len(plan.dropped),
+                    "이상 대량 유입" if plan.anomaly else (
+                        "이월 꺼짐" if not carry_settings.enabled else "제안일이 오래됨"
+                    ),
+                )
+            new_posts = plan.selected
+            # 메일 성공 후 seen 으로 확정할 ID: 이번에 상세 수집·발송할 것 + 보호장치로
+            # 버린 것. 다음 실행으로 넘긴 것은 seen 이 아니다(그래야 알림이 남는다).
+            # 아래에서 시간예산 소진으로 넘기는 의안은 다시 빼낸다.
+            all_new_ids = [p.post_id for p in plan.selected] + [
+                p.post_id for p in plan.dropped
+            ]
+        elif len(new_posts) > cap:
             log.warning(
                 "[%s] 신규 %d건 — 비정상적 대량(상태 불일치 의심). 최신 %d건만 발송하고 "
                 "나머지는 seen 처리합니다.",
@@ -264,6 +386,10 @@ def run(argv=None) -> int:
             continue
 
         log.info("[%s] 신규 %d건 발견 — 상세 수집", src.key, len(new_posts))
+        # 시간예산 이월 판단에 쓸 '이미 시간예산 때문에 넘긴 횟수'(이월분만 0 이 아니다).
+        prior_budget = (
+            {c.bill_id: c.budget_deferrals for c in carried_bills} if is_assembly else {}
+        )
         # 소스 전체는 상세 수집이 가능해도 개별 글은 아닐 수 있다(회신사례는 구분별로
         # 상세 endpoint 가 확인된 글만 상세 페이지가 있다). 그런 글은 본문이 비는 것이
         # 정상이므로 시도 자체를 세지 않는다 — 실패로 세면 그런 글만 신규인 실행이
@@ -289,6 +415,10 @@ def run(argv=None) -> int:
                 if success_hook is not None
                 else (p.body or p.details or p.attachments)
             )
+            # 시간예산 소진으로 요청조차 못 한 의안은 시도가 아니다. 다음 실행으로 넘기면
+            # 거기서 세고, 이번에 그대로 보내게 되면 아래 split 뒤에 실패로 센다.
+            if is_assembly and getattr(p, "budget_skipped", False):
+                continue
             # 등록 대기는 실패가 아니다(원문이 아직 공개되지 않았을 뿐).
             is_pending = (
                 p.source_key == ASSEMBLY_SOURCE_KEY
@@ -307,9 +437,39 @@ def run(argv=None) -> int:
                 skipped,
             )
 
+        if is_assembly:
+            send_now, budget_carry = split_budget_skipped(
+                new_posts, prior_budget, carry_settings
+            )
+            # 넘기지 않고 이번에 그대로 보내는 '요청 없음' 의안(이월 상한 도달·이월 꺼짐)은
+            # 기존 계약대로 실패(ERROR)로 센다.
+            for p in send_now:
+                if getattr(p, "budget_skipped", False):
+                    detail.count(False)
+                    assembly_detail.count(False)
+            if budget_carry:
+                carry_ids = {p.post_id for p in budget_carry}
+                carry.carried_out_budget = len(budget_carry)
+                for p in budget_carry:
+                    carry.defer.append((p, REASON_BUDGET, True))
+                all_new_ids = [i for i in all_new_ids if i not in carry_ids]
+                log.warning(
+                    "[%s] 상세 시간예산 소진 — 요청하지 못한 의안 %d건을 다음 실행으로 이월합니다"
+                    "(제안이유·AI 요약을 갖춰 발송).",
+                    src.key,
+                    len(budget_carry),
+                )
+            new_posts = send_now
+            carried_now = {c.bill_id for c in carried_bills}
+            sent_carried = [p.post_id for p in new_posts if p.post_id in carried_now]
+            carry.carried_in = len(sent_carried)
+            carry.undefer.extend(sent_carried)
+            carry.sent = len(new_posts)
+
         # 신규(초과분 포함)는 '메일 성공 후'에만 seen 처리하도록 보류한다.
         pending_seen.append((src.key, all_new_ids))
-        posts_by_source[src.name] = new_posts
+        if new_posts:
+            posts_by_source[src.name] = new_posts
 
     total = sum(len(v) for v in posts_by_source.values())
     log.info("총 신규 %d건", total)
@@ -317,6 +477,7 @@ def run(argv=None) -> int:
     # 수집 집계는 여기서 남긴다. 아래에는 조기 종료가 여럿(전 소스 실패, 메일 설정
     # 누락, SMTP 인증 실패) 있고, 그 상황일수록 수집 진단이 필요하기 때문이다.
     _log_detail_summary(detail, assembly_detail)
+    _report_carry(carry)
 
     # 선택된 소스가 있는데 하나도 목록 수집에 성공하지 못했는가.
     # (전면 장애를 초록불로 숨기지 않기 위함. 부분 실패는 그대로 격리·진행)
@@ -348,6 +509,7 @@ def run(argv=None) -> int:
             now_ts=now_ts,
             interval_sec=interval_sec,
             max_per_run=max_per_run,
+            **retry_priorities(assembly_scraper),
         )
         log_long_waiters(
             assembly_queue, now_ts=now_ts, warn_after_sec=_QUEUE_WARN_AFTER_SEC
@@ -485,6 +647,15 @@ def run(argv=None) -> int:
     log.info(
         "다이제스트 — new=%d detail_updates=%d", total, len(retry.recovered)
     )
+    # 의안 구역 안내(이월·보호장치). 의안이 실린 메일에만 표시된다(notifier).
+    notice = build_notice(
+        sent=carry.sent,
+        carried_in=carry.carried_in,
+        carried_out=carry.carried_out,
+        dropped=carry.dropped,
+    )
+    if notice:
+        cfg.email = dataclasses.replace(cfg.email, carry_over_notice=notice)
 
     if total > 0 or detail_updates:
         try:
@@ -520,6 +691,8 @@ def run(argv=None) -> int:
     # 메일 성공(또는 보낼 것이 없음) 후에 비로소 사용자 알림과 state 를 일치시킨다.
     for key, ids in pending_seen:
         state.mark_seen(key, ids)
+    # 의안 이월 큐 확정: 발송·폐기된 이월분을 지우고, 이번에 넘긴 의안을 남긴다.
+    _commit_carry(state, carry)
     # 최초 알림을 실제로 보낸 신규 의안 중 상세 미확보분을 큐에 등록한다(§ 발송 성공
     # 후에만 확정). max_new_per_source 초과로 애초에 발송되지 않은 항목과 baseline 으로
     # seen 처리된 과거 의안은 posts_by_source 에 없으므로 자연히 대상이 아니다.
@@ -618,7 +791,9 @@ def _source_new_cap(src: SourceConfig, global_cap: int) -> int:
     return cap
 
 
-def _known_ids(state: State, source_key: str, assembly_queue: list) -> set[str]:
+def _known_ids(
+    state: State, source_key: str, assembly_queue: list, carried: list | None = None
+) -> set[str]:
     """목록 수집에 넘길 '이미 아는' ID 집합.
 
     의안만 재조회 큐의 BILL_ID 를 함께 넘긴다. 큐에 있다는 것은 **최초 알림을 이미
@@ -639,6 +814,10 @@ def _known_ids(state: State, source_key: str, assembly_queue: list) -> set[str]:
         known = known | state.excluded_detail_ids(source_key)
         if assembly_queue:
             known = known | {item.bill_id for item in assembly_queue}
+        # 이월 큐의 의안은 이번 실행에서 이월분으로 따로 처리한다. 목록에서 다시 신규로
+        # 잡히면 같은 의안이 두 번 실리거나 신규 건수(이상 대량 판단)가 부풀려진다.
+        if carried:
+            known = known | {item.bill_id for item in carried}
     return known
 
 
@@ -692,6 +871,76 @@ def _queue_new_pending(state: State, posts_by_source: dict[str, list[Post]]) -> 
             queued += 1
     if queued:
         log.info("의안 상세 재조회 큐 등록 %d건(최초 알림 성공, 제안이유 미확보)", queued)
+
+
+def _commit_carry(state: State, carry: "_CarryRun") -> None:
+    """메일 성공(또는 보낼 것이 없음) 후 의안 이월 큐를 확정한다."""
+    if carry.undefer:
+        state.undefer_new(ASSEMBLY_SOURCE_KEY, carry.undefer)
+    if not carry.defer:
+        return
+    now = utcnow_iso()
+    for p, reason, budget_skipped in carry.defer:
+        state.defer_new(
+            ASSEMBLY_SOURCE_KEY,
+            p.post_id,
+            title=p.title,
+            url=p.url,
+            date=p.date,
+            reason=reason,
+            budget_skipped=budget_skipped,
+            now=now,
+        )
+    log.info(
+        "의안 이월 큐 등록 %d건(상한 초과 %d / 시간예산 %d) — 다음 실행에서 먼저 발송합니다.",
+        len(carry.defer),
+        carry.carried_out_cap,
+        carry.carried_out_budget,
+    )
+
+
+def _report_carry(carry: "_CarryRun") -> None:
+    """의안 이월 결과를 Actions 화면에 드러낸다(로그만 보면 묻히기 쉽다).
+
+    - GITHUB_STEP_SUMMARY 가 있으면 실행 요약 표를 남긴다.
+    - 보호장치로 버린 의안이 있으면 ::error, 이월이 있으면 ::warning 주석을 남긴다.
+    건수만 쓴다(의안 제목·수신자 정보 없음). 실패해도 실행에 영향을 주지 않는다.
+    """
+    if not carry.active:
+        return
+    if carry.dropped:
+        print(
+            f"::error title=의안 발송 누락(보호장치)::의안 {carry.dropped}건을 발송 없이 "
+            "seen 처리했습니다. 상태 불일치·과거분 유입을 확인하세요.",
+            flush=True,
+        )
+    if carry.carried_out:
+        print(
+            f"::warning title=의안 이월::이번 실행 {carry.sent}건 발송 예정, "
+            f"다음 실행으로 {carry.carried_out}건 이월(상한 {carry.carried_out_cap} / "
+            f"시간예산 {carry.carried_out_budget}).",
+            flush=True,
+        )
+    path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if not path:
+        return
+    rows = [
+        ("이번 목록 신규", carry.found_new),
+        ("이번 메일 의안(발송 예정)", carry.sent),
+        ("└ 이전 실행 이월분", carry.carried_in),
+        ("다음 실행 이월 — 상한 초과", carry.carried_out_cap),
+        ("다음 실행 이월 — 시간예산 소진", carry.carried_out_budget),
+        ("보호장치로 발송 없이 seen 처리", carry.dropped),
+    ]
+    lines = ["### 의안 신규 처리", "", "| 항목 | 건수 |", "|---|---|"]
+    lines += [f"| {k} | {v} |" for k, v in rows]
+    if carry.anomaly:
+        lines += ["", "> 이상 대량 유입으로 판단해 이월하지 않았습니다(carry_over_anomaly_threshold)."]
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as e:
+        log.warning("실행 요약(GITHUB_STEP_SUMMARY) 기록 실패: %s", type(e).__name__)
 
 
 def _record_retry_metadata(state: State, retry: RetryOutcome) -> bool:

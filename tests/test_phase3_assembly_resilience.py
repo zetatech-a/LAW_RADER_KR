@@ -413,12 +413,24 @@ def test_C6_global_new_cap_is_unchanged():
     assert load_config("config.yaml").fetch.max_new_per_source == 50
 
 
-def test_C7_assembly_overrides_new_cap_to_75():
+def test_C7_assembly_overrides_new_cap_to_100():
     cfg = load_config("config.yaml")
     caps = {s.key: _source_new_cap(s, cfg.fetch.max_new_per_source) for s in cfg.sources}
-    assert caps[ASSEMBLY_SOURCE_KEY] == 75
+    assert caps[ASSEMBLY_SOURCE_KEY] == 100
     others = {k: v for k, v in caps.items() if k != ASSEMBLY_SOURCE_KEY}
     assert others and set(others.values()) == {50}
+
+
+def test_C7c_assembly_ai_cap_matches_new_cap():
+    """상한 안에서 발송되는 의안은 전부 AI 요약 대상이어야 한다.
+
+    max_bills 가 max_new_per_run 보다 작으면 그 차이만큼의 의안이 매번 요약 없이 발췌로
+    나간다(2026-12-09 기획 때 확인한 함정). 두 값을 같이 움직이도록 못박는다.
+    """
+    cfg = load_config("config.yaml")
+    src = next(s for s in cfg.sources if s.key == ASSEMBLY_SOURCE_KEY)
+    cap = _source_new_cap(src, cfg.fetch.max_new_per_source)
+    assert cfg.llm.assembly_batch.max_bills >= cap
 
 
 def test_C7b_invalid_source_override_falls_back_to_global():
@@ -430,10 +442,17 @@ def test_C7b_invalid_source_override_falls_back_to_global():
     assert _source_new_cap(src, 50) == 50
 
 
-def test_C_assembly_detail_budget_is_360_in_production_config():
+def test_C_assembly_detail_budget_is_420_in_production_config():
     cfg = load_config("config.yaml")
     src = next(s for s in cfg.sources if s.key == ASSEMBLY_SOURCE_KEY)
-    assert src.extra["detail_budget_sec"] == 360
+    assert src.extra["detail_budget_sec"] == 420
+
+
+def test_C_worst_case_long_work_fits_the_15_minute_schedule():
+    """상세 예산 + AI 공통 상한 + 목록·발송 여유(약 80초)가 15분(900초) 안이어야 한다."""
+    cfg = load_config("config.yaml")
+    src = next(s for s in cfg.sources if s.key == ASSEMBLY_SOURCE_KEY)
+    assert src.extra["detail_budget_sec"] + cfg.llm.total_budget_sec + 80 < 900
 
 
 # ==========================================================================
