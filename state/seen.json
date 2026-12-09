@@ -5256,33 +5256,33 @@
       },
       "PRC_F36C30AC80C14FCA824E69B5A78ABD": {
         "first_seen_at": "2026-11-26T00:14:32Z",
-        "attempts": 121,
+        "attempts": 122,
         "title": "상법 일부개정법률안 (김용민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_F36C30AC80C14FCA824E69B5A78ABD",
         "date": "2026-11-25",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-09T04:53:40Z"
+        "last_attempt_at": "2026-12-09T05:38:37Z"
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
-        "attempts": 72,
+        "attempts": 73,
         "title": "지방자치법 일부개정법률안 (조계원의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_AA32F8DA488E4403BC2C7D4CAE3B67",
         "date": "2026-12-01",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-09T04:53:40Z"
+        "last_attempt_at": "2026-12-09T05:38:37Z"
       },
       "PRC_S2Q6R0P2O2O4W1W6V1W6U2U2S4B6B6": {
         "first_seen_at": "2026-12-09T02:42:44Z",
-        "attempts": 4,
+        "attempts": 5,
         "title": "근로자참여 및 협력증진에 관한 법률 일부개정법률안 (정혜경의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_S2Q6R0P2O2O4W1W6V1W6U2U2S4B6B6",
         "date": "2026-12-08",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-09T04:53:40Z"
+        "last_attempt_at": "2026-12-09T05:38:37Z"
       }
     }
   },
