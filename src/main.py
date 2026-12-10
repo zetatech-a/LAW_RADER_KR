@@ -108,6 +108,27 @@ class _DetailStats:
             self.succeeded += 1
 
 
+# 소스별 이상 종류. Actions 주석·실행 요약에 쓰는 고정 코드다.
+SOURCE_LIST_ERROR = "list_error"     # 목록 수집 예외(연결 실패 등)
+SOURCE_PARSE_ZERO = "parse_zero"     # HTTP 성공·목록 파싱 0건
+SOURCE_CAP_DROPPED = "cap_dropped"   # 의안 외 소스의 신규 상한 초과분을 발송 없이 seen 처리
+
+
+@dataclass
+class _SourceIssue:
+    """한 소스의 이번 실행 이상. 주석·요약에는 소스 key·건수·예외 클래스 이름만 쓴다.
+
+    예외 메시지 전체(URL 쿼리가 섞일 수 있음)·게시물 제목·수신자 정보는 담지 않는다.
+    """
+
+    key: str
+    kind: str
+    count: int = 0      # cap_dropped: 발송 없이 seen 처리한 수
+    found: int = 0      # cap_dropped: 이번 신규 수
+    cap: int = 0        # cap_dropped: 적용된 상한
+    exc: str = ""       # list_error: 예외 클래스 이름
+
+
 @dataclass
 class _CarryRun:
     """이번 실행의 의안 이월 결과. state 반영은 메일 성공 후에만 한다(seen 과 같은 규칙).
@@ -224,6 +245,9 @@ def run(argv=None) -> int:
     # 전면 실패가 묻힌다.
     detail = _DetailStats()
     assembly_detail = _DetailStats()
+    # 소스별 이상(목록 예외·파싱 0건·상한 초과 폐기). 실행 결과는 바꾸지 않고
+    # Actions 주석·실행 요약으로만 드러낸다(_report_sources).
+    source_issues: list[_SourceIssue] = []
 
     for src in cfg.sources:
         if not src.enabled:
@@ -262,6 +286,9 @@ def run(argv=None) -> int:
         except Exception as e:  # noqa: BLE001  — 한 소스 실패가 전체를 막지 않도록
             log.error("[%s] 목록 수집 실패: %s", src.key, e)
             errors.append(f"{src.key}: {e}")
+            source_issues.append(
+                _SourceIssue(src.key, SOURCE_LIST_ERROR, exc=type(e).__name__)
+            )
             continue
 
         # HTTP 는 성공했지만 파서가 0건을 반환하면(마크업/AJAX 변경 등) '성공'으로 세지
@@ -270,6 +297,7 @@ def run(argv=None) -> int:
             succeeded += 1
         else:
             log.warning("[%s] HTTP 성공했으나 파싱 0건 — 파서/마크업 확인 필요", src.key)
+            source_issues.append(_SourceIssue(src.key, SOURCE_PARSE_ZERO))
 
         # 최초 실행: 기준선만 기록하고 메일 생략. 단, 0건이면(일시 오류·셀렉터 불일치·
         # AJAX 미로딩 가능) 기준선을 잡지 않는다(잘못된 빈 기준선은 이후 폭탄이 된다).
@@ -368,6 +396,12 @@ def run(argv=None) -> int:
                 src.key,
                 len(new_posts),
                 cap,
+            )
+            source_issues.append(
+                _SourceIssue(
+                    src.key, SOURCE_CAP_DROPPED,
+                    count=len(new_posts) - cap, found=len(new_posts), cap=cap,
+                )
             )
             new_posts = new_posts[:cap]
 
@@ -478,6 +512,7 @@ def run(argv=None) -> int:
     # 누락, SMTP 인증 실패) 있고, 그 상황일수록 수집 진단이 필요하기 때문이다.
     _log_detail_summary(detail, assembly_detail)
     _report_carry(carry)
+    _report_sources(source_issues)
 
     # 선택된 소스가 있는데 하나도 목록 수집에 성공하지 못했는가.
     # (전면 장애를 초록불로 숨기지 않기 위함. 부분 실패는 그대로 격리·진행)
@@ -936,6 +971,52 @@ def _report_carry(carry: "_CarryRun") -> None:
     lines += [f"| {k} | {v} |" for k, v in rows]
     if carry.anomaly:
         lines += ["", "> 이상 대량 유입으로 판단해 이월하지 않았습니다(carry_over_anomaly_threshold)."]
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as e:
+        log.warning("실행 요약(GITHUB_STEP_SUMMARY) 기록 실패: %s", type(e).__name__)
+
+
+def _report_sources(issues: list["_SourceIssue"]) -> None:
+    """소스별 이상을 Actions 화면에 드러낸다(운영 로그에 묻히지 않도록).
+
+    - 목록 수집 예외·파싱 0건: ::warning (해외 IP 연결 실패는 평소에도 생긴다)
+    - 의안 외 소스의 상한 초과 폐기: ::error (발송 없이 seen 처리 = 유실)
+    - GITHUB_STEP_SUMMARY 가 있으면 소스별 표를 남긴다.
+    소스 key·건수·예외 클래스 이름만 쓴다. 종료 코드·메일·seen 은 바꾸지 않으며,
+    기록 실패도 실행에 영향을 주지 않는다. 이상이 없으면 아무것도 출력하지 않는다.
+    """
+    if not issues:
+        return
+    rows: list[tuple[str, str, str]] = []
+    for it in issues:
+        if it.kind == SOURCE_LIST_ERROR:
+            print(
+                f"::warning title=목록 수집 실패::[{it.key}] 목록 수집 실패({it.exc}). "
+                "이번 실행에서 이 소스를 건너뛰었습니다.",
+                flush=True,
+            )
+            rows.append((it.key, "목록 수집 실패", it.exc))
+        elif it.kind == SOURCE_PARSE_ZERO:
+            print(
+                f"::warning title=목록 파싱 0건::[{it.key}] HTTP 는 성공했으나 목록 파싱이 "
+                "0건입니다. 파서·마크업을 확인하세요.",
+                flush=True,
+            )
+            rows.append((it.key, "목록 파싱 0건", "-"))
+        elif it.kind == SOURCE_CAP_DROPPED:
+            print(
+                f"::error title=신규 상한 초과 폐기::[{it.key}] 신규 {it.found}건 중 상한 "
+                f"{it.cap}건 밖 {it.count}건을 발송 없이 seen 처리했습니다.",
+                flush=True,
+            )
+            rows.append((it.key, "신규 상한 초과 — 발송 없이 seen", str(it.count)))
+    path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if not path:
+        return
+    lines = ["### 소스별 이상", "", "| 소스 | 종류 | 건수·예외 |", "|---|---|---|"]
+    lines += [f"| `{k}` | {kind} | {v} |" for k, kind, v in rows]
     try:
         with open(path, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
