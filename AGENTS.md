@@ -61,7 +61,7 @@ python -m src.main --dry-run --debug --only fss_press # one source, verbose
 - Nothing deploys the Worker, D1, or Apps Script automatically; deployments and their Secrets are owner-approved manual steps.
 
 ### Unverified sources
-- `pipc_notice` and `pipc_press` have not been verified against live HTML. Do not describe them as verified; follow README "PIPC 두 소스" before changing them.
+- `pipc_notice` and `pipc_press` passed live verification only once, on a GitHub-hosted runner (overseas IP, `verify.yml` run 35171956642, 2026-09-17, one sample each); no domestic-IP check exists. Do not describe them as fully verified: state that scope (record: `docs/verification/2026-09-verify-runs.md`), and follow README "PIPC 두 소스" before changing them.
 
 ## Autonomy
 
