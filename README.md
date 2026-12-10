@@ -704,6 +704,7 @@ AI 3줄 요약 연동은 라이브와 무관하게 검증됩니다. 두 소스�
 - **해외 IP 접속 제한:** `fsc.go.kr`·`better.fsc.go.kr`·`open.assembly.go.kr` 는 시간대에 따라 GitHub 러너(해외 IP)에서 연결이 되지 않아 해당 회차에 건너뛸 수 있습니다(로그에 `ConnectTimeout`). 금융감독원(`fss.or.kr`) 5개 소스는 안정적으로 수집됩니다.
   - 연결 실패는 소스별로 격리되어 나머지 소스 수집에는 영향이 없고, 건너뛴 글은 **접속이 되는 다음 회차에 신규로 잡혀 발송**됩니다.
   - 완전히 해결하려면 국내 IP에서 실행해야 합니다(self-hosted runner 또는 국내 서버 cron). 코드는 환경 독립적이라 그대로 사용 가능합니다.
+- **Actions 사용 시간:** 2026-11-10~12-09(30일) 실측은 `monitor.yml` 실행당 중앙값 1.02분, 과금 환산 합계 1,435분(비공개 전환 시 월 2,000분 한도의 71.8%)입니다 — [`docs/operations/actions-usage.md`](docs/operations/actions-usage.md).
 
 ## 로컬에서 실행/테스트
 
