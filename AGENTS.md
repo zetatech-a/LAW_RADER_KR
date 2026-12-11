@@ -125,3 +125,4 @@ Used by automated pull request reviewers (Codex, Claude). Flag only these; leave
 - 2026-12-09: don't treat a source's normal daily batch as "state mismatch" and mark the overflow `seen` (lost 66+ bills) / carry it over and keep the drop path only for backlog signals, with a visible `::error`.
 
 <!-- 형식: - YYYY-MM-DD: <하지 말 것 / 대신 할 것> -->
+- 2026-12-11: don't decide a list boundary from the whole page when pinned posts repeat on every page (a new pinned post kept every page "unseen" and 50 old PIPC notices went out) / judge the boundary only on posts first seen on that page.

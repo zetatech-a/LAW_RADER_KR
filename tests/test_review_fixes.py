@@ -56,6 +56,20 @@ def test_collect_does_not_stop_on_pinned_seen():
     assert r.reached_boundary is True           # 전부 seen 인 3페이지에서 멈춤
 
 
+def test_collect_stops_when_only_repeated_pinned_item_is_new():
+    # 2026-12-11 pipc_notice 사고 회귀: 새로 올라온 글이 고정 공지로 걸려 매 페이지
+    # 상단에 반복되면, 그 글은 아직 seen 이 아니므로 batch 전체로 경계를 보면 모든
+    # 페이지가 '신규 포함'이 되어 max_pages 까지의 과거 글을 전부 신규로 오인했다.
+    # 이 페이지에서 처음 본 글(c, d)이 모두 seen 이면 2페이지에서 멈춰야 한다.
+    sc = _PagedScraper(
+        [["newpin", "a", "b"], ["newpin", "c", "d"], ["newpin", "old1", "old2"]]
+    )
+    r = sc.collect(limit=10, seen_ids={"a", "b", "c", "d"}, max_pages=5)
+    assert [p.post_id for p in r.posts] == ["newpin"]  # 고정 공지 1건만 신규
+    assert r.reached_boundary is True
+    assert r.scanned == 5                               # 3페이지로 넘어가지 않음
+
+
 def test_collect_stops_when_no_progress():
     # 페이지 파라미터가 무시되어 같은 목록만 반복돼도 무한루프에 빠지지 않는다
     sc = _PagedScraper([["a", "b"], ["a", "b"], ["a", "b"]])

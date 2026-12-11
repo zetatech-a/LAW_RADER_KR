@@ -273,6 +273,48 @@ def test_collect_paginates_and_pinned_notices_are_not_duplicated():
     assert any("pageIndex=2" in u for u in fetcher.requested)
 
 
+def test_collect_new_pinned_notice_does_not_sweep_old_posts_as_new():
+    """2026-12-11 사고 재현: 새 글이 고정 공지로 걸려 매 페이지 상단에 반복돼도
+    과거 글을 신규로 잡지 않는다.
+
+    운영 state 와 같은 모양 — 기존 고정 공지(9846·12101)와 상위 일반 글은 이미 seen,
+    새 글 12714 만 seen 이 아니고 모든 페이지 상단에 나온다. 고치기 전에는 어느
+    페이지도 '전부 seen' 이 아니어서 max_pages(10)까지 훑고 seen 영역 아래의 과거
+    공지 51건을 신규로 잡았다(최신 50건 발송).
+    """
+
+    def row(ntt_id, title, date):
+        return (
+            '<tr><td class="subject"><a href="/np/cop/bbs/selectBoardArticle.do?'
+            f'bbsId=BS061&amp;mCode=C010010000&amp;nttId={ntt_id}">{title}</a></td>'
+            f'<td class="date">{date}</td></tr>'
+        )
+
+    pinned = (
+        row(12714, "개인정보 보호 기술지원 신청 안내", "2026-12-11")  # 새 고정 공지
+        + row(9846, "상시 고정 공지", "2024-01-10")
+        + row(12101, "고정 공지 2", "2026-05-26")
+    )
+    regular = list(range(12713, 12713 - 100, -1))  # 일반 글 100건(10건 x 10페이지)
+    pages = {
+        n: "<table><tbody>"
+        + pinned
+        + "".join(
+            row(i, f"일반 글 {i}", "2026-06-01") for i in regular[(n - 1) * 10 : n * 10]
+        )
+        + "</tbody></table>"
+        for n in range(1, 11)
+    }
+    seen = {"nttId:9846", "nttId:12101"} | {f"nttId:{i}" for i in regular[:54]}
+
+    fetcher = _ListFetcher(pages)
+    result = _scraper(fetcher=fetcher).collect(30, seen_ids=seen, max_pages=10)
+
+    assert [p.post_id for p in result.posts] == ["nttId:12714"]
+    assert result.reached_boundary is True
+    assert len(fetcher.requested) == 2  # 2페이지의 새 글이 모두 seen → 경계
+
+
 def test_collect_stops_when_page_param_is_ignored():
     """PAGE_PARAM 이 무시되어 2페이지가 1페이지와 같아도 중복을 만들지 않는다."""
     page = """<table><tbody>
