@@ -137,6 +137,8 @@ class BaseScraper:
         중단(경계 도달):
           - 목록 끝(빈 페이지)                → reached_boundary=True
           - 페이지 전체가 이미 본 글(seen)     → reached_boundary=True
+            ('페이지 전체'는 앞 페이지에서 이미 조회한 글 — 매 페이지 반복되는 고정
+            공지 — 을 뺀, 이 페이지에서 처음 본 글들이다)
           - 진전 없음(페이지 파라미터 무시 등) → reached_boundary=True
         max_pages 안에 경계에 못 닿으면 reached_boundary=False 로, 한 실행으로 감당 못 할
         대량 신규(장기 미가동 등)라는 뜻이며 경고를 남긴다. (설계상 상한: 30분 간격의
@@ -161,8 +163,14 @@ class BaseScraper:
                 scanned_ids.add(p.post_id)
                 if p.post_id not in seen_ids:
                     posts.append(p)
-            if all(p.post_id in seen_ids for p in batch):
-                reached_boundary = True  # 페이지 전체가 이미 본 글 → 경계 통과
+            # 경계 판정은 '이 페이지에서 처음 본 글'(new_on_page)만으로 한다. batch 전체로
+            # 판정하면 매 페이지 상단에 반복되는 고정 공지가 아직 seen 이 아닐 때(새로
+            # 올라온 글이 고정 공지로 걸린 경우) 모든 페이지가 '신규 포함'으로 보여 경계를
+            # 영영 넘지 못하고, max_pages 까지의 과거 글 전부를 신규로 오인해 발송한다
+            # (2026-12-11 pipc_notice 사고: 고정 공지 1건 → 과거 공지 50건 발송).
+            # 그 고정 공지는 1페이지에서 이미 신규로 잡혔으므로 여기서 다시 셀 필요가 없다.
+            if all(p.post_id in seen_ids for p in new_on_page):
+                reached_boundary = True  # 페이지의 새 글 전체가 이미 본 글 → 경계 통과
                 break
         if not reached_boundary:
             log.warning(
