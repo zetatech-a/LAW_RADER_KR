@@ -1,6 +1,7 @@
 {
   "fsc_press": {
     "seen": [
+      "path:88352",
       "path:88348",
       "path:88344",
       "path:88342",
@@ -5346,23 +5347,23 @@
       },
       "PRC_DE47D0EBC57D4BDC9DD776BC635F36": {
         "first_seen_at": "2026-11-25T00:14:29Z",
-        "attempts": 132,
+        "attempts": 133,
         "title": "게임콘텐츠산업의 국가전략적 육성에 관한 특별법안 (김성회의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_DE47D0EBC57D4BDC9DD776BC635F36",
         "date": "2026-11-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-10T01:23:36Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_A3B08EEF871D4E11AF3E69C34B9597": {
         "first_seen_at": "2026-11-25T00:14:29Z",
-        "attempts": 132,
+        "attempts": 133,
         "title": "성매매방지 및 피해자보호 등에 관한 법률 일부개정법률안 (박지혜의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_A3B08EEF871D4E11AF3E69C34B9597",
         "date": "2026-11-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-10T01:23:36Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_762E961AB26546FFBA2867D07F835C": {
         "first_seen_at": "2026-11-26T00:14:32Z",
@@ -5396,63 +5397,63 @@
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
-        "attempts": 92,
+        "attempts": 93,
         "title": "지방자치법 일부개정법률안 (조계원의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_AA32F8DA488E4403BC2C7D4CAE3B67",
         "date": "2026-12-01",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_S2Q6R0P2O2O4W1W6V1W6U2U2S4B6B6": {
         "first_seen_at": "2026-12-09T02:42:44Z",
-        "attempts": 24,
+        "attempts": 25,
         "title": "근로자참여 및 협력증진에 관한 법률 일부개정법률안 (정혜경의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_S2Q6R0P2O2O4W1W6V1W6U2U2S4B6B6",
         "date": "2026-12-08",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_B2F2F6ECA0174379905CC838B389D1": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 15,
+        "attempts": 16,
         "title": "경찰공무원법 일부개정법률안 (박주민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_B2F2F6ECA0174379905CC838B389D1",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_4F723A6C09144292B6437D2E45336B": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 15,
+        "attempts": 16,
         "title": "부패방지 및 국민권익위원회의 설치와 운영에 관한 법률 일부개정법률안 (한민수의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_4F723A6C09144292B6437D2E45336B",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_033E8B77CE3D4630B0A73C324B59D0": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 15,
+        "attempts": 16,
         "title": "청소년 보호법 일부개정법률안 (김도읍의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_033E8B77CE3D4630B0A73C324B59D0",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       },
       "PRC_3C1F1F4424714DA5BB36B07BCA2680": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 15,
+        "attempts": 16,
         "title": "변호사시험법 일부개정법률안 (이언주의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_3C1F1F4424714DA5BB36B07BCA2680",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-11T00:53:49Z"
+        "last_attempt_at": "2026-12-11T01:39:15Z"
       }
     }
   },
