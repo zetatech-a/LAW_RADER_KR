@@ -834,6 +834,12 @@ def test_O1_assembly_60_new_bills_are_all_processed(tmp_path, monkeypatch):
 
 
 def test_O2_other_sources_are_still_capped_at_the_global_50(tmp_path, monkeypatch):
+    from datetime import date
+
+    from src import main as main_mod
+
+    # 최근 게시일(2026-08-24) 글 60건 — 과거분 보호장치는 거르지 않고 상한만 적용된다.
+    monkeypatch.setattr(main_mod, "_today_kst", lambda: date(2026, 8, 25))
     path = _seed_state(tmp_path, seen=["seed"], press_seen=["old"])
     ctx = _run(
         tmp_path, monkeypatch, state_path=path,

@@ -3,6 +3,7 @@ import os
 import sys
 
 import pytest
+from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -173,7 +174,7 @@ class _FloodScraper(BaseScraper):
             return []
         return [
             Post(source_key=self.key, source_name=self.name, post_id=f"n{i}",
-                 title=f"t{i}", url=f"http://x/{i}")
+                 title=f"t{i}", url=f"http://x/{i}", date="2026-12-10")
             for i in range(200)
         ]
 
@@ -200,6 +201,8 @@ def test_flood_cap_limits_enrich(tmp_path, monkeypatch):
         return sc
 
     monkeypatch.setattr(main_mod, "build_scraper", _factory)
+    # 최근 게시일 글이라 과거분 보호장치(src/backlog_guard.py)는 거르지 않는다.
+    monkeypatch.setattr(main_mod, "_today_kst", lambda: date(2026, 12, 11))
     rc = main_mod.run(["--only", "fss_press", "--state", str(state_path), "--dry-run"])
     assert rc == 0
     # 200건 신규라도 기본 상한(50건)까지만 상세수집(enrich) → 폭주 방지

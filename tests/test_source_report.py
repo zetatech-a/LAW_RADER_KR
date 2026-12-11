@@ -15,6 +15,16 @@ from tests.test_phase2_orchestration import PRESS_KEY, _run, _seed_state
 pytestmark = pytest.mark.usefixtures("legacy_delivery")
 
 
+@pytest.fixture(autouse=True)
+def _fixed_today(monkeypatch):
+    """_press 의 게시일(2026-12-10)이 과거분 보호장치 기준으로 '최근'이 되도록 시계를 고정."""
+    from datetime import date
+
+    from src import main as main_mod
+
+    monkeypatch.setattr(main_mod, "_today_kst", lambda: date(2026, 12, 11))
+
+
 def _press(n: int, prefix: str = "P") -> list[Post]:
     return [
         Post(
@@ -104,3 +114,93 @@ def test_summary_write_failure_does_not_change_the_run(tmp_path, monkeypatch, ca
     ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=_press(53))
     assert ctx.rc == 0
     assert "::error title=신규 상한 초과 폐기" in capsys.readouterr().out
+
+
+def _no_boundary(monkeypatch):
+    """가짜 scraper 가 '경계 미도달'(reached_boundary=False)을 돌려주게 한다."""
+    import tests.test_phase2_orchestration as orch
+
+    original = orch._FakeScraper.collect
+
+    def _collect(self, limit, seen_ids, max_pages):
+        result = original(self, limit, seen_ids, max_pages)
+        result.reached_boundary = False
+        return result
+
+    monkeypatch.setattr(orch._FakeScraper, "collect", _collect)
+
+
+def test_backlog_guard_replays_2026_12_11_pipc_incident(tmp_path, monkeypatch, capsys):
+    """경계 미도달 + 신규 51건(오늘 1건, 나머지 반년 전) → 오늘 글 1건만 발송.
+
+    2026-12-11 pipc_notice 사고와 같은 모양이다. 과거 글 50건은 발송하지 않고 seen 으로
+    확정(다음 실행에 같은 경보가 반복되지 않음)하며 ::error 로 드러낸다.
+    """
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    _no_boundary(monkeypatch)
+    path = _seed_state(tmp_path, seen=["seed"])
+    today = _press(1, prefix="NEW")
+    today[0].date = "2026-12-11"
+    old = _press(50, prefix="OLD")
+    for p in old:
+        p.date = "2026-06-12"
+    ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=today + old)
+
+    out = capsys.readouterr().out
+    assert "::error title=과거분 보호장치::[fss_press] 신규 51건 중 50건을 발송 없이 seen" in out
+    assert "신규 상한 초과 폐기" not in out
+    assert "| `fss_press` | 과거분 보호장치(이미 본 글 경계 미도달, 신규 건수 이상) — 발송 없이 seen | 50 |" in (
+        summary.read_text(encoding="utf-8")
+    )
+    assert ctx.rc == 0
+    assert len(ctx.digests) == 1
+    sent = [p.post_id for v in ctx.digests[0][0].values() for p in v]
+    assert sent == ["NEW000"]
+    assert {p.post_id for p in today + old} <= _press_seen(path)
+
+
+def test_backlog_guard_all_stale_sends_nothing_but_marks_seen(tmp_path, monkeypatch, capsys):
+    _no_boundary(monkeypatch)
+    path = _seed_state(tmp_path, seen=["seed"])
+    old = _press(5, prefix="OLD")
+    for p in old:
+        p.date = "2025-01-02"
+    ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=old)
+
+    assert "::error title=과거분 보호장치::[fss_press] 신규 5건 중 5건" in capsys.readouterr().out
+    assert ctx.rc == 0
+    assert ctx.digests == []                      # 보낼 글이 없으면 메일도 없다
+    assert {p.post_id for p in old} <= _press_seen(path)
+
+
+def test_backlog_guard_not_triggered_keeps_old_dated_posts(tmp_path, monkeypatch, capsys):
+    """이상 신호가 없으면 게시일이 오래돼도 그대로 발송한다(회신사례처럼 회신일이 오래된
+    글이 정상적으로 소수 올라오는 소스가 있다)."""
+    path = _seed_state(tmp_path, seen=["seed"])
+    posts = _press(3)
+    for p in posts:
+        p.date = "2025-01-02"
+    ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=posts)
+
+    assert "::error" not in capsys.readouterr().out
+    assert len(ctx.digests) == 1
+    assert len([p for v in ctx.digests[0][0].values() for p in v]) == 3
+
+
+def test_backlog_guard_mail_failure_confirms_nothing(tmp_path, monkeypatch):
+    """메일이 실패하면 보호장치가 버린 글도 seen 으로 확정하지 않는다(기존 규칙 그대로)."""
+    _no_boundary(monkeypatch)
+    path = _seed_state(tmp_path, seen=["seed"])
+    fresh = _press(1, prefix="NEW")
+    fresh[0].date = "2026-12-11"
+    old = _press(30, prefix="OLD")
+    for p in old:
+        p.date = "2026-06-12"
+    ctx = _run(
+        tmp_path, monkeypatch, state_path=path, only=PRESS_KEY,
+        new_press=fresh + old, send_error=RuntimeError("smtp down"),
+    )
+    assert ctx.rc == 1
+    seen = _press_seen(path)
+    assert not ({p.post_id for p in fresh + old} & seen)

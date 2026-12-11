@@ -38,6 +38,9 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from .backlog_guard import GuardSettings
+from .backlog_guard import describe_reasons as describe_guard_reasons
+from .backlog_guard import screen as screen_backlog
 from .carry_over import (
     REASON_BUDGET,
     REASON_CAP,
@@ -112,6 +115,7 @@ class _DetailStats:
 SOURCE_LIST_ERROR = "list_error"     # 목록 수집 예외(연결 실패 등)
 SOURCE_PARSE_ZERO = "parse_zero"     # HTTP 성공·목록 파싱 0건
 SOURCE_CAP_DROPPED = "cap_dropped"   # 의안 외 소스의 신규 상한 초과분을 발송 없이 seen 처리
+SOURCE_BACKLOG_GUARDED = "backlog_guarded"  # 의안 외 소스의 과거분 보호장치가 발송 없이 seen 처리
 
 
 @dataclass
@@ -127,6 +131,7 @@ class _SourceIssue:
     found: int = 0      # cap_dropped: 이번 신규 수
     cap: int = 0        # cap_dropped: 적용된 상한
     exc: str = ""       # list_error: 예외 클래스 이름
+    reason: str = ""    # backlog_guarded: 작동 사유(고정 문구)
 
 
 @dataclass
@@ -389,21 +394,55 @@ def run(argv=None) -> int:
             all_new_ids = [p.post_id for p in plan.selected] + [
                 p.post_id for p in plan.dropped
             ]
-        elif len(new_posts) > cap:
-            log.warning(
-                "[%s] 신규 %d건 — 비정상적 대량(상태 불일치 의심). 최신 %d건만 발송하고 "
-                "나머지는 seen 처리합니다.",
-                src.key,
-                len(new_posts),
-                cap,
+        else:
+            # 과거분 보호장치(src/backlog_guard.py): 경계 미도달·신규 건수 이상 같은 이상
+            # 신호가 있을 때만 게시일로 거른다. 오래된 글·게시일 판독 불가 글은 발송하지
+            # 않고, 아래 상한 초과분과 같이 메일 성공 후 seen 으로 확정한다(all_new_ids).
+            guard = screen_backlog(
+                new_posts,
+                reached_boundary=result.reached_boundary,
+                today=_today_kst(),
+                settings=GuardSettings.from_extra(src.extra, src.key),
             )
-            source_issues.append(
-                _SourceIssue(
-                    src.key, SOURCE_CAP_DROPPED,
-                    count=len(new_posts) - cap, found=len(new_posts), cap=cap,
+            if guard.triggered:
+                log.warning(
+                    "[%s] 과거분 보호장치 작동(%s) — 신규 %d건 중 최근 게시일 %d건만 "
+                    "발송 대상, 오래된 글 %d건·게시일 판독 불가 %d건은 발송하지 않습니다.",
+                    src.key,
+                    describe_guard_reasons(guard.reasons),
+                    len(new_posts),
+                    len(guard.kept),
+                    len(guard.stale),
+                    len(guard.undated),
                 )
-            )
-            new_posts = new_posts[:cap]
+                if guard.dropped:
+                    source_issues.append(
+                        _SourceIssue(
+                            src.key, SOURCE_BACKLOG_GUARDED,
+                            count=len(guard.dropped), found=len(new_posts),
+                            reason=describe_guard_reasons(guard.reasons),
+                        )
+                    )
+                new_posts = guard.kept
+            if len(new_posts) > cap:
+                log.warning(
+                    "[%s] 신규 %d건 — 비정상적 대량(상태 불일치 의심). 최신 %d건만 발송하고 "
+                    "나머지는 seen 처리합니다.",
+                    src.key,
+                    len(new_posts),
+                    cap,
+                )
+                source_issues.append(
+                    _SourceIssue(
+                        src.key, SOURCE_CAP_DROPPED,
+                        count=len(new_posts) - cap, found=len(new_posts), cap=cap,
+                    )
+                )
+                new_posts = new_posts[:cap]
+            if not new_posts:
+                # 전부 보호장치로 걸렀다. 보낼 글은 없지만 버린 글은 seen 으로 확정한다.
+                pending_seen.append((src.key, all_new_ids))
+                continue
 
         # 상세를 수집할 수 없는 소스(회신사례처럼 상세가 JS 팝업인 곳)는 본문이 비는
         # 것이 정상이다. 이런 소스를 '시도했으나 실패'로 세면, 그 소스만 신규가 들어온
@@ -978,6 +1017,11 @@ def _report_carry(carry: "_CarryRun") -> None:
         log.warning("실행 요약(GITHUB_STEP_SUMMARY) 기록 실패: %s", type(e).__name__)
 
 
+def _today_kst():
+    """과거분 보호장치의 기준일(KST). 테스트가 시계를 주입할 수 있도록 함수로 둔다."""
+    return datetime.now(_KST).date()
+
+
 def _report_sources(issues: list["_SourceIssue"]) -> None:
     """소스별 이상을 Actions 화면에 드러낸다(운영 로그에 묻히지 않도록).
 
@@ -1012,6 +1056,14 @@ def _report_sources(issues: list["_SourceIssue"]) -> None:
                 flush=True,
             )
             rows.append((it.key, "신규 상한 초과 — 발송 없이 seen", str(it.count)))
+        elif it.kind == SOURCE_BACKLOG_GUARDED:
+            print(
+                f"::error title=과거분 보호장치::[{it.key}] 신규 {it.found}건 중 {it.count}건을 "
+                f"발송 없이 seen 처리했습니다({it.reason}). 최근 게시일이 아니거나 게시일을 "
+                "읽을 수 없는 글입니다 — 진짜 신규가 섞였다면 backfill 로 보충 발송하세요.",
+                flush=True,
+            )
+            rows.append((it.key, f"과거분 보호장치({it.reason}) — 발송 없이 seen", str(it.count)))
     path = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if not path:
         return

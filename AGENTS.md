@@ -24,6 +24,7 @@ python -m src.main --dry-run --debug --only fss_press # one source, verbose
 ### New-post detection and state
 - The first run for a source records a baseline only and sends nothing. Never send historical backlog.
 - Never backfill past `seen` items automatically; backfill is a separate explicit task: an owner-approved id list under `backfill/` applied with `scripts/backfill_unsee.py` (README "누락분 보충 발송"), merged while `monitor.yml` is idle.
+- Non-assembly sources keep the backlog guard (`src/backlog_guard.py`): when the list misses the `seen` boundary or new posts exceed `backlog_guard_threshold` (20), send only posts dated within `backlog_guard_max_age_days` (14; 90 for decision-dated `fss_sanction`/`better_reply`); stale or undated posts are not sent, are marked `seen` after the email succeeds, and must surface as `::error`. Without those signals, never filter by date.
 - Assembly bills over the per-run cap (`max_new_per_run`) are carried over to the next run (`deferred_new`), never marked `seen` unsent. Carried bills are not `seen`; commit them like `seen` (only after email succeeds). Keep the backlog guard: over `carry_over_anomaly_threshold` new bills, or a proposal date older than `carry_over_max_age_days`, keeps the old drop behavior and must surface as `::error`.
 - Keep `llm.assembly_batch.max_bills` at least the assembly `max_new_per_run`, or bills inside the cap go out without an AI summary.
 - `state/seen.json` is written atomically and committed by the workflow. Never hand-edit it; the only exception is the scripted backfill above.
@@ -94,7 +95,7 @@ Changes to this section, and PRs touching the protected paths in `.github/merge-
 Used by automated pull request reviewers (Codex, Claude). Flag only these; leave style to CI.
 
 ### Alert correctness
-- Flag any path that can email historical backlog (missing baseline handling) or backfill past `seen` items.
+- Flag any path that can email historical backlog (missing baseline handling, or bypassing the non-assembly backlog guard) or backfill past `seen` items.
 - Flag any path that marks assembly bills `seen` without sending them outside the backlog guard (anomaly threshold / stale proposal date), or that commits `deferred_new` before the email succeeds.
 - Flag changes that blur `PENDING` and `ERROR`, or adopt proposal text without the bill-ID evidence match.
 
