@@ -51,8 +51,16 @@ jobs:
             read -r id status conclusion <<<"$run"
             if [ "$status" = "completed" ]; then
               if [ "$conclusion" = "success" ]; then echo "이미 통과"; exit 0; fi
-              gh api -X POST "repos/$REPO/actions/runs/$id/rerun"
-              echo "재실행: run $id ($conclusion)"; exit 0
+              if err=$(gh api -X POST "repos/$REPO/actions/runs/$id/rerun" 2>&1); then
+                echo "재실행: run $id ($conclusion)"; exit 0
+              fi
+              # Codex는 리뷰와 코멘트를 거의 동시에 남겨 이 작업이 두 번 뜬다. 다른 쪽이 방금 재실행했으면
+              # 실패로 끝내지 않고 그 판정이 끝날 때까지 기다렸다가 같은 규칙으로 다시 본다(판정 누락 없음).
+              # 2026-12-08~10 HQ 47975786478, sentinel-agent 48239511206, LAW_RADER_KR 48651578184.
+              case "$err" in
+                *"already running"*) echo "다른 재실행이 먼저 시작됨: run $id, 끝날 때까지 기다림" ;;
+                *) echo "$err" >&2; exit 1 ;;
+              esac
             fi
             sleep 20
           done
