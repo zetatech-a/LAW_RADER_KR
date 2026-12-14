@@ -5486,13 +5486,13 @@
       },
       "PRC_033E8B77CE3D4630B0A73C324B59D0": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 28,
+        "attempts": 29,
         "title": "청소년 보호법 일부개정법률안 (김도읍의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_033E8B77CE3D4630B0A73C324B59D0",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-14T00:53:21Z"
+        "last_attempt_at": "2026-12-14T01:38:45Z"
       },
       "PRC_3C1F1F4424714DA5BB36B07BCA2680": {
         "first_seen_at": "2026-12-10T00:12:39Z",
@@ -5620,6 +5620,7 @@
   },
   "pipc_press": {
     "seen": [
+      "nttId:12715",
       "nttId:12712",
       "nttId:12706",
       "nttId:12702",
