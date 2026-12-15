@@ -3,7 +3,10 @@ name: Verify sources (live)
 # 라이브 검증 전용 워크플로우.
 # 대상 사이트 파서/페이지 파라미터가 실제로 동작하는지 GitHub 러너에서 확인한다.
 # 메일을 보내지 않고 state 도 바꾸지 않으며, 결과 로그와 debug/ 원본 HTML 을
-# 아티팩트로 업로드한다. Actions 탭에서 "Run workflow" 로 수동 실행.
+# 아티팩트로 업로드한다. Actions 탭에서 "Run workflow" 로 수동 실행하고,
+# 매주 월요일 09:37 UTC(18:37 KST)에 전체 출처를 예약 검증한다(monitor.yml 의
+# 마지막 예약 `7 9 * * 1-5` 뒤). 예약 실행에서는 inputs.* 가 비어 있으므로
+# 기존 빈 입력 처리(`${SAMPLE:-3}`, CAPTURE_MODE 'off')가 그대로 전체 검증을 한다.
 #
 # capture_bill_id 또는 capture_bill_url 을 넣으면 '의안 캡처 모드'가 켜진다:
 #   1) Playwright 로 브라우저를 띄워 심사정보 탭이 실제로 보내는 XHR 을 캡처(주 진단)
@@ -11,6 +14,8 @@ name: Verify sources (live)
 #   3) fixture 회귀 테스트
 # 제안이유/주요내용을 어디에서도 찾지 못하면 job 을 exit 2 로 실패시킨다.
 on:
+  schedule:
+    - cron: "37 9 * * 1"
   workflow_dispatch:
     inputs:
       only:
