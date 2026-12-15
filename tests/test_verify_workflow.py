@@ -454,3 +454,56 @@ def test_pipefail_actually_propagates_producer_failure(tmp_path):
         cwd=tmp_path, capture_output=True, text=True,
     )
     assert proc2.returncode == 0
+
+
+# --- 주간 예약 검증 (source-reliability U5) ---
+
+
+@pytest.fixture(scope="module")
+def triggers():
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    # PyYAML(YAML 1.1)은 키 `on` 을 True 로 읽는다.
+    return doc.get("on", doc.get(True))
+
+
+def test_weekly_weekday_schedule_exists(triggers):
+    """주 1회 평일 예약 실행이 있어야 전체 출처 장애가 정기적으로 드러난다."""
+    crons = [entry["cron"] for entry in triggers["schedule"]]
+    assert len(crons) == 1
+    minute, hour, dom, month, dow = crons[0].split()
+    assert dom == "*" and month == "*"
+    assert dow.isdigit() and 1 <= int(dow) <= 5, "평일 하루만"
+    assert minute.isdigit() and hour.isdigit()
+
+
+def test_schedule_avoids_monitor_slots(triggers):
+    """monitor.yml 예약(UTC 0~8시 7·22·37·52분, 9시 7분)과 같은 시각에 돌지 않는다."""
+    minute, hour, *_ = triggers["schedule"][0]["cron"].split()
+    h, m = int(hour), int(minute)
+    assert h >= 9, "monitor 평일 예약 구간(0~8시 UTC) 안"
+    assert (h, m) != (9, 7)
+
+
+def test_manual_dispatch_kept(triggers):
+    assert "workflow_dispatch" in triggers
+
+
+def test_scheduled_run_defaults_to_full_check_without_capture(raw, by_id):
+    """예약 실행에서는 inputs.* 가 비어 있다. 빈 입력이면 캡처 모드가 꺼지고
+    표본 기본값 3, 전체 소스(--only "")로 검증해야 한다."""
+    assert (
+        "CAPTURE_MODE: ${{ (inputs.capture_bill_id != '' || inputs.capture_bill_url != '') "
+        "&& 'on' || 'off' }}"
+    ) in raw
+    run = by_id["verify"]["run"]
+    assert '--assembly-sample "${SAMPLE:-3}"' in run
+    assert '--only "$ONLY"' in run
+    assert by_id["verify"]["env"]["ONLY"] == "${{ inputs.only }}"
+
+
+def test_capture_and_pending_steps_skip_on_empty_inputs(by_id):
+    """예약 실행(빈 입력)에서 캡처·PENDING 단계는 돌지 않는다."""
+    for sid in ("netcapture", "capture", "availablecheck", "fixturetest"):
+        assert "env.CAPTURE_MODE == 'on'" in by_id[sid]["if"]
+    for sid in ("capturepending", "pendingcheck"):
+        assert "inputs.pending_bill_id != ''" in by_id[sid]["if"]

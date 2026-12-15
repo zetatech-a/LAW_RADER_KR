@@ -753,6 +753,7 @@ node --test google-apps-script/test/*.test.mjs
 사이트 개편 등으로 특정 소스가 `파싱 0건` 으로 나오면, 메일·상태 변경 없이 점검만 하는 검증 도구를 사용합니다.
 
 - **GitHub Actions:** Actions 탭 → **"Verify sources (live)"** → **Run workflow** → 완료 후 `verify-results` 아티팩트에서 리포트(`verify_report.txt`)와 원본 HTML(`debug/`) 확인
+- **정기 검증:** 같은 워크플로가 매주 월요일 09:37 UTC(18:37 KST, `monitor.yml` 마지막 예약 뒤)에 입력 없이 전체 출처를 검증합니다(캡처 모드 꺼짐, 의안 표본 3건). 🟠·❌ 가 있으면 job 이 실패해 GitHub 알림으로 드러납니다. 메일·state 는 바뀌지 않습니다.
 - **로컬:**
   ```bash
   python scripts/verify_sources.py                  # 전체
@@ -787,7 +788,7 @@ fixture 캡처(`capture_assembly_fixture.py`)도 같은 규칙을 씁니다. `me
 config.yaml                 # 수신자·발송옵션·모니터링 대상 목록
 .github/workflows/
   monitor.yml               # Dispatch 실행(수집→메일→state 커밋)
-  verify.yml                # 수동 소스 점검
+  verify.yml                # 소스 점검(수동 + 주 1회 예약)
 cloudflare-scheduler/       # Cron Trigger 및 GitHub Dispatch Worker
 cloudflare-subscription/    # 수신 기관 설정 Worker + D1 마이그레이션 + 테스트(DEPLOY.md 배포 가이드)
 google-apps-script/         # 인증번호 메일 발송 전용 Apps Script 웹앱 + Node 테스트
