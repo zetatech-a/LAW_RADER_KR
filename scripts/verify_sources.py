@@ -7,7 +7,10 @@
   - 1페이지 목록 건수 + 상위 제목/날짜/URL 샘플
   - 2페이지가 1페이지와 다른지(= PAGE_PARAM 페이지네이션 작동 여부)
   - 첫 글 상세(enrich) 시 본문 길이 / 첨부 개수(추출 여부)
-  - 목록 원본 HTML 을 debug/<key>_list.txt 로 덤프(셀렉터 튜닝용)
+  - 목록 원본을 debug/<key>_list.txt 로 덤프(셀렉터 튜닝·실제 목록 fixture 용)
+    · 기본 fetch_list 를 쓰는 HTML 게시판 9개: 1페이지 파싱이 성공해도 원본 HTML 을 남긴다
+      (build_verify_scraper 가 dump_list_html 을 켠다. 운영 src/main.py 는 0건일 때만 덤프)
+    · JSON 목록 소스(better_reply, assembly_bill): 기존대로 목록 0건일 때만 응답 JSON 을 남긴다
 
 사용:
   python scripts/verify_sources.py                 # 전체
@@ -25,6 +28,7 @@ from src.config import load_config
 from src.fetcher import Fetcher
 from src.models import FSS_SECTION_TITLES_BY_SOURCE
 from src.scrapers import build_scraper
+from src.scrapers.base import BaseScraper
 
 OK = "✅"
 WARN = "⚠️"
@@ -395,6 +399,17 @@ def _verify_assembly_detail(scraper, page1, report, sample_size=_ASSEMBLY_SAMPLE
     return report
 
 
+def build_verify_scraper(src, fetcher):
+    """검증용 스크래퍼: 성공한 목록 1페이지 원본도 debug/ 에 남긴다.
+
+    운영 경로(src/main.py)는 build_scraper 를 그대로 쓰므로 영향이 없다.
+    """
+    scraper = build_scraper(src, fetcher)
+    if isinstance(scraper, BaseScraper):
+        scraper.dump_list_html = True
+    return scraper
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
@@ -425,13 +440,13 @@ def main(argv=None):
     for src in cfg.sources:
         if not src.enabled or (only and src.key not in only):
             continue
-        scraper = build_scraper(src, fetcher)
+        scraper = build_verify_scraper(src, fetcher)
         print(f"\n[{src.key}] {src.name}")
         report, page1 = verify_source(
             scraper, cfg.fetch.list_limit, not args.no_enrich, args.assembly_sample
         )
         reports.append(report)
-        # 0건 소스의 원본(HTML/JSON) 덤프는 각 스크래퍼가 내부에서 처리한다.
+        # 목록 원본 덤프는 각 스크래퍼가 내부에서 처리한다(HTML 게시판은 성공해도, JSON 은 0건일 때만).
 
         print(f"  상태: {report['status']}")
         if "detail" in report:
