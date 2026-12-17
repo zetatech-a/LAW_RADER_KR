@@ -65,6 +65,12 @@ class BaseScraper:
     # 울리고, 진짜 고장이 그 잡음에 묻힌다.
     SUPPORTS_ENRICH: bool = True
 
+    # 목록 파싱이 **성공해도** 1페이지 원본을 debug/<key>_list.txt 로 남길지.
+    # 라이브 검증 도구(scripts/verify_sources.py)만 켠다. 운영 경로(src/main.py)는 기본값
+    # False 그대로라 기존처럼 0건일 때만 덤프한다. 이미 받은 HTML 을 쓰기만 하므로 요청 수는
+    # 늘지 않는다. 기본 fetch_list 를 쓰는 HTML 게시판에만 적용된다(JSON 목록 소스 제외).
+    dump_list_html: bool = False
+
     @property
     def paginates(self) -> bool:
         if self.SUPPORTS_PAGINATION is not None:
@@ -84,6 +90,7 @@ class BaseScraper:
 
         첫 요청이 0건이면(세션 쿠키 미설정으로 인터스티셜을 받는 등) 세션에 쿠키가
         붙은 상태로 1회 재시도한다. 이래도 0건이면 디버그 덤프를 남긴다.
+        dump_list_html 이 켜져 있으면(검증 도구 전용) 성공한 1페이지 원본도 남긴다.
         """
         posts: list[Post] = []
         html = ""
@@ -95,6 +102,8 @@ class BaseScraper:
                 break
         if not posts:
             log.warning("[%s] 목록 파싱 0건 — 마크업/세션 확인 필요. 디버그 덤프.", self.key)
+            self._dump_debug("list", html)
+        elif self.dump_list_html and page == 1:
             self._dump_debug("list", html)
         return posts[:limit]
 

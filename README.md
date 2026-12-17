@@ -762,6 +762,8 @@ node --test google-apps-script/test/*.test.mjs
 
 리포트는 소스별로 **① 목록 건수 ② 제목 샘플 ③ 페이지네이션 동작 ④ 본문/첨부 추출 여부** 를 보여줍니다. 0건인 소스는 `debug/<key>_list.txt` 원본을 열어 실제 셀렉터를 확인한 뒤 해당 스크래퍼의 `_parse_list` 를 수정하면 됩니다.
 
+목록 원본 덤프(`debug/<key>_list.txt`): HTML 게시판 9개(`fsc_press`, `fsc_legislation`, `fss_*` 5개, `pipc_notice`, `pipc_press`)는 검증 도구에서 **1페이지 파싱이 성공해도** 원본 HTML 을 남깁니다(실제 목록 fixture 용, 요청 수는 그대로). JSON 목록 소스(`better_reply`, `assembly_bill`)는 0건일 때만 남깁니다. 운영 실행(`src.main`)은 이전처럼 0건일 때만 덤프합니다.
+
 판정은 세 가지입니다 — ✅ 정상 / 🟠 **부분 실패(목록 성공·상세 실패)** / ❌ 실패. 상세가 PDF 직접 다운로드인 소스(`fss_mgmt_notice`)는 본문이 비어도 정상으로 봅니다.
 
 `better_reply` 는 구분마다 상세 endpoint 가 달라(`법령해석`→`LawreqDetail.do`, `비조치의견서`→`OpinionDetail.do`) **두 유형을 각각 한 건씩 검증**합니다. 한쪽만 성공하거나 한쪽 표본을 찾지 못하면 초록불이 아니라 🟠 부분 실패이며, 리포트에 유형별로 `OK / 실패 / 표본 없음` 이 표시됩니다. 표본은 페이지네이션 검증에서 이미 받아 둔 2페이지까지 재사용하므로 추가 요청이 생기지 않습니다. `OpinionDetail.do` + `muNo=117` 조합은 2026-09-16 verify run 35074915921 에서 비조치의견서 표본 1건으로 1회 확인되었습니다(본문 1242자, 첨부 1/1개). 그 뒤 `better_fsc.py` 가 #46 에서 바뀌었으므로 현재 코드의 라이브 확인도 이 검증으로 합니다([`docs/verification/2026-09-verify-runs.md`](docs/verification/2026-09-verify-runs.md)).
