@@ -409,6 +409,7 @@
   },
   "fss_press": {
     "seen": [
+      "nttId:250550",
       "nttId:250548",
       "nttId:250542",
       "nttId:250539",
@@ -5660,13 +5661,13 @@
       },
       "PRC_AA32F8DA488E4403BC2C7D4CAE3B67": {
         "first_seen_at": "2026-12-02T00:13:46Z",
-        "attempts": 131,
+        "attempts": 132,
         "title": "지방자치법 일부개정법률안 (조계원의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_AA32F8DA488E4403BC2C7D4CAE3B67",
         "date": "2026-12-01",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-17T00:23:47Z"
+        "last_attempt_at": "2026-12-18T00:24:03Z"
       },
       "PRC_S2Q6R0P2O2O4W1W6V1W6U2U2S4B6B6": {
         "first_seen_at": "2026-12-09T02:42:44Z",
