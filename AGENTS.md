@@ -6,6 +6,14 @@ Monitor 11 Korean financial-regulation sources (FSC, FSS, PIPC, regulatory-inter
 
 Detailed behavior, configuration, and known limits live in **`README.md`** (sections: 모니터링 대상, 제안이유 상태, 상세 재조회 큐, 동작 방식, 주요 설정값, 알려진 한계, 프로젝트 구조). Read the relevant section before changing a module.
 
+## Working principle
+
+Owner instruction, 2026-12-22. It comes right after the safety and legal boundaries in this file and before every other process rule.
+
+- **Build the core first and show it running.** Add detailed rules, exceptions, documents, and evaluation tooling only after the core works, and only as much as it needs.
+- **Never stall or spend time on micro issues.** For anything reversible, take a sensible default, record it in one line, and go on. When one source or feature is blocked, continue the core another way.
+- **Count progress in working results.** Every plan unit ships code, data, or a screen. Do not write plans that chain research or preparation units.
+
 ## Commands (run before every PR)
 
 ```bash
