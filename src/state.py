@@ -1,4 +1,4 @@
-"""이미 발송한 게시글 ID + 상세 재조회 대기열 저장소.
+"""이미 발송한 게시글 ID + 상세 재조회 대기열 저장소(State), 소스별 연속 장애 카운터(SourceHealth).
 
 state/seen.json 구조:
 {
@@ -380,14 +380,77 @@ class State:
         # 원자적 저장: 임시파일에 먼저 쓰고 flush/fsync 후 os.replace 로 교체한다.
         # (도중 취소·오류로 대상 파일이 잘린 JSON 으로 남아 다음 실행이 전체 소스를
         #  재기준선 잡는 일을 막는다)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        data = json.dumps(self._data, ensure_ascii=False, indent=2)
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, self.path)
+        _atomic_write_json(self.path, self._data)
+
+
+# 목록 수집이 이만큼 연속으로 실패하면 '연속 장애'로 알린다. 근거: 4주 실측에서 일시
+# 실패는 모두 2회 이하로 끝났다(docs/operations/consecutive-failure-alert.md ③).
+SOURCE_OUTAGE_THRESHOLD = 3
+
+
+class SourceHealth:
+    """소스별 연속 목록 실패 횟수(state/source_health.json).
+
+    {"<source_key>": {"failures": 3, "since": "2026-12-22T00:07:19Z"}} — 실패 중인 소스만 있다.
+
+    seen.json 과 **다른 파일**이다. 이 파일이 깨지거나 저장에 실패해도 신규 판정·발송에
+    영향이 없어야 하기 때문이다. 읽을 수 없으면 0 부터 다시 세고(경보가 늦어질 뿐이다),
+    저장 실패는 호출자가 경고만 남긴다.
+    """
+
+    FILENAME = "source_health.json"
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self._data: dict[str, dict] = {}
+        try:
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            loaded = {}
+        if isinstance(loaded, dict):
+            for key, entry in loaded.items():
+                failures = _as_int(entry.get("failures")) if isinstance(entry, dict) else 0
+                if failures > 0:
+                    self._data[key] = {
+                        "failures": failures, "since": str(entry.get("since") or "")
+                    }
+
+    def update(self, *, failed, succeeded, now: str | None = None) -> bool:
+        """이번 실행 결과를 반영한다. 바뀐 것이 있으면 True.
+
+        failed·succeeded 어느 쪽에도 없는 소스(비활성·--only 제외)는 건드리지 않는다.
+        """
+        changed = False
+        for key in succeeded:
+            changed |= self._data.pop(key, None) is not None
+        for key in failed:
+            entry = self._data.setdefault(key, {"failures": 0, "since": now or utcnow_iso()})
+            entry["failures"] += 1
+            changed = True
+        return changed
+
+    def outages(self, keys) -> list[tuple[str, int, str]]:
+        """keys 가운데 임계값에 닿은 소스의 (key, 연속 횟수, 첫 실패 시각)."""
+        return [
+            (k, self._data[k]["failures"], self._data[k]["since"])
+            for k in keys
+            if k in self._data and self._data[k]["failures"] >= SOURCE_OUTAGE_THRESHOLD
+        ]
+
+    def save(self) -> None:
+        _atomic_write_json(self.path, self._data)
+
+
+def _atomic_write_json(path: Path, data) -> None:
+    """임시파일에 쓰고 fsync 후 교체한다(도중에 끊겨도 잘린 JSON 이 남지 않는다)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def _as_int(value) -> int:

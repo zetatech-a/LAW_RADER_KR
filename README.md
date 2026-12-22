@@ -191,6 +191,7 @@ Note: RADER is an intentional acronym, not a misspelling of RADAR.
    - 주말·공휴일에 올라온 글은 **다음 실행(월요일 첫 회차)에 모아서** 발송됩니다. "이미 본 글 ID" 기준이라 시간과 무관합니다.
    - **과거분 보호장치(의안 외 소스):** 목록 수집이 이미 본 글 경계에 닿지 못했거나(`max_pages` 안 미도달) 신규가 20건을 넘으면(운영 이력상 한 실행 최대 11건) '신규 판정을 믿을 수 없는 실행'으로 보고, **게시일이 최근 14일 이내인 글만** 발송합니다(목록 날짜가 결정일인 `fss_sanction`(제재조치일)·`better_reply`(회신일)은 90일). 오래된 글과 게시일을 읽을 수 없는 글은 발송하지 않고 메일 성공 후 `seen` 으로 확정하며 `::error title=과거분 보호장치` 와 실행 요약 행으로 드러냅니다. 진짜 신규가 섞였다면 [누락분 보충 발송](#누락분-보충-발송명시적-작업)으로 보냅니다. 이상 신호가 없으면 게시일과 무관하게 그대로 발송합니다. 그 뒤에 기존 상한(50건)이 적용됩니다. 2026-12-11 `pipc_notice` 에서 고정 공지 경계 판정 실패로 반년 전 공지 50건이 발송된 사고의 2차 방어선입니다(`src/backlog_guard.py`). 소스별로 `backlog_guard_threshold`·`backlog_guard_max_age_days` 를 `config.yaml` 소스 항목에 넣어 바꿀 수 있습니다(지정하지 않으면 위 기본값).
    - **소스별 이상은 Actions 화면에 드러납니다.** 목록 수집 예외(해외 IP `ConnectTimeout` 등)와 HTTP 성공·파싱 0건은 `::warning`, 의안 외 소스에서 신규가 상한(50건)을 넘어 상한 밖을 발송 없이 `seen` 처리한 경우와 과거분 보호장치가 글을 걸러낸 경우는 `::error` 주석이 붙고, 실행 요약(`GITHUB_STEP_SUMMARY`)에 '소스별 이상' 표가 남습니다. 소스 key·건수·예외 클래스 이름만 쓰며(예외 메시지·URL·제목 없음), 종료 코드·메일·`seen` 은 바뀌지 않습니다(`src/main.py` `_report_sources`).
+   - **연속 장애:** 같은 소스의 목록 수집 실패·파싱 0건이 **3회 연속**(평일 약 45분, `src/state.py` `SOURCE_OUTAGE_THRESHOLD`)이면 그 실행부터 회복할 때까지 `::error` 주석(제목 `연속 장애`)과 실행 요약 행이 첫 실패 시각과 함께 남습니다. 한 번 성공하면 0 으로 돌아가고, 비활성·`--only` 제외 소스와 `--dry-run` 은 세지 않습니다. 횟수는 `state/source_health.json` 에 `seen.json` 과 따로 두어, 이 파일이 깨지거나 저장에 실패해도 메일과 신규 판정은 그대로입니다. 주석은 Actions 화면에서만 보이고 메일 알림은 가지 않습니다(근거: [`docs/operations/consecutive-failure-alert.md`](docs/operations/consecutive-failure-alert.md)).
 3. 새 글의 **상세 본문과 첨부파일**을 내려받습니다.
 4. 본문이 있는 글은 **Gemini API로 3줄 요약**해 메일에 싣습니다. 원문을 앞에서 자른 발췌 대신 핵심만 보이게 하기 위함입니다.
    - **일반 게시물**(금융위·금감원)은 1건당 1회 호출합니다.
@@ -814,6 +815,7 @@ src/
     better_fsc.py assembly.py  # 회신사례(JSON 목록 + 상세 수집) / 계류의안(Open API + 제안이유 수집)
     pipc.py                 # 개인정보위 공지사항·보도자료(상세 URL 계약 기반 목록 파싱)
 state/seen.json             # 이미 본 글 ID (자동 커밋)
+state/source_health.json    # 목록 수집이 연속 실패 중인 소스의 횟수(자동 커밋, 첫 실패 때 생김)
 backfill/                   # 누락분 보충 발송 대상 id 목록(소유자 승인분, 근거 주석 포함)
 scripts/
   backfill_unsee.py         # 보충 발송 준비: 지정 id 를 seen 에서만 뺀다(메일·네트워크 없음)
