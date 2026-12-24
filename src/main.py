@@ -37,6 +37,7 @@ import time
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from .backlog_guard import GuardSettings
 from .backlog_guard import describe_reasons as describe_guard_reasons
@@ -72,7 +73,7 @@ from .models import (
 from .notifier import missing_email_settings, send_digest, verify_smtp_login
 from .scrapers import build_scraper
 from .snippet import BodyKind, classify_body, clean_body_text
-from .state import State, utcnow_iso
+from .state import SourceHealth, State, utcnow_iso
 from .subscription import SubscriptionError, resolve_recipient_groups, send_grouped
 from .summarizer import ai_target_count, summarize_posts
 
@@ -115,6 +116,7 @@ class _DetailStats:
 SOURCE_LIST_ERROR = "list_error"     # 목록 수집 예외(연결 실패 등)
 SOURCE_PARSE_ZERO = "parse_zero"     # HTTP 성공·목록 파싱 0건
 SOURCE_CAP_DROPPED = "cap_dropped"   # 의안 외 소스의 신규 상한 초과분을 발송 없이 seen 처리
+SOURCE_OUTAGE = "outage"             # 목록 실패(예외·0건)가 여러 실행에 걸쳐 연속됨
 SOURCE_BACKLOG_GUARDED = "backlog_guarded"  # 의안 외 소스의 과거분 보호장치가 발송 없이 seen 처리
 
 
@@ -127,11 +129,11 @@ class _SourceIssue:
 
     key: str
     kind: str
-    count: int = 0      # cap_dropped: 발송 없이 seen 처리한 수
+    count: int = 0      # cap_dropped: 발송 없이 seen 처리한 수 / outage: 연속 실패 횟수
     found: int = 0      # cap_dropped: 이번 신규 수
     cap: int = 0        # cap_dropped: 적용된 상한
     exc: str = ""       # list_error: 예외 클래스 이름
-    reason: str = ""    # backlog_guarded: 작동 사유(고정 문구)
+    reason: str = ""    # backlog_guarded: 작동 사유(고정 문구) / outage: 첫 실패 시각(UTC)
 
 
 @dataclass
@@ -253,6 +255,7 @@ def run(argv=None) -> int:
     # 소스별 이상(목록 예외·파싱 0건·상한 초과 폐기). 실행 결과는 바꾸지 않고
     # Actions 주석·실행 요약으로만 드러낸다(_report_sources).
     source_issues: list[_SourceIssue] = []
+    selected_keys: list[str] = []
 
     for src in cfg.sources:
         if not src.enabled:
@@ -260,6 +263,7 @@ def run(argv=None) -> int:
         if only and src.key not in only:
             continue
         selected += 1
+        selected_keys.append(src.key)
         if src.key == ASSEMBLY_SOURCE_KEY:
             # 사용자가 의안을 실행 대상에 포함했다는 사실 자체를 기록한다. 이것이
             # 거짓이면 재조회 큐도 건드리지 않는다(--only/disabled 존중).
@@ -551,6 +555,13 @@ def run(argv=None) -> int:
     # 누락, SMTP 인증 실패) 있고, 그 상황일수록 수집 진단이 필요하기 때문이다.
     _log_detail_summary(detail, assembly_detail)
     _report_carry(carry)
+    if not args.dry_run:
+        # 아래 조기 종료(전 소스 실패·메일 설정 누락)보다 먼저 센다. 장애일수록 필요하다.
+        source_issues.extend(
+            _track_outages(
+                Path(args.state).with_name(SourceHealth.FILENAME), selected_keys, source_issues
+            )
+        )
     _report_sources(source_issues)
 
     # 선택된 소스가 있는데 하나도 목록 수집에 성공하지 못했는가.
@@ -1022,10 +1033,38 @@ def _today_kst():
     return datetime.now(_KST).date()
 
 
+def _track_outages(path: Path, selected_keys: list[str], issues) -> list["_SourceIssue"]:
+    """소스별 연속 목록 실패를 세고, 임계값에 닿은 소스를 이상 목록으로 돌려준다.
+
+    알림용 기록일 뿐이라 어떤 실패도 실행(메일·seen·종료 코드)에 영향을 주지 않는다.
+    """
+    try:
+        bad = {it.key for it in issues if it.kind in (SOURCE_LIST_ERROR, SOURCE_PARSE_ZERO)}
+        failed = [k for k in selected_keys if k in bad]
+        health = SourceHealth(path)
+        changed = health.update(
+            failed=failed, succeeded=[k for k in selected_keys if k not in bad]
+        )
+        found = [
+            _SourceIssue(k, SOURCE_OUTAGE, count=n, reason=since)
+            for k, n, since in health.outages(failed)
+        ]
+    except Exception as e:  # noqa: BLE001
+        log.warning("연속 장애 집계 실패: %s", type(e).__name__)
+        return []
+    if changed:
+        try:
+            health.save()
+        except OSError as e:
+            log.warning("연속 장애 기록 저장 실패: %s", type(e).__name__)
+    return found
+
+
 def _report_sources(issues: list["_SourceIssue"]) -> None:
     """소스별 이상을 Actions 화면에 드러낸다(운영 로그에 묻히지 않도록).
 
     - 목록 수집 예외·파싱 0건: ::warning (해외 IP 연결 실패는 평소에도 생긴다)
+    - 연속 장애(목록 실패가 임계값만큼 연속): ::error
     - 의안 외 소스의 상한 초과 폐기: ::error (발송 없이 seen 처리 = 유실)
     - GITHUB_STEP_SUMMARY 가 있으면 소스별 표를 남긴다.
     소스 key·건수·예외 클래스 이름만 쓴다. 종료 코드·메일·seen 은 바꾸지 않으며,
@@ -1049,6 +1088,14 @@ def _report_sources(issues: list["_SourceIssue"]) -> None:
                 flush=True,
             )
             rows.append((it.key, "목록 파싱 0건", "-"))
+        elif it.kind == SOURCE_OUTAGE:
+            print(
+                f"::error title=연속 장애::[{it.key}] 목록 수집이 {it.count}회 연속 실패했습니다"
+                f"(첫 실패 {it.reason}). 그동안 이 소스의 새 글은 발송되지 않았습니다 — "
+                "사이트 접속과 파서를 확인하세요.",
+                flush=True,
+            )
+            rows.append((it.key, f"연속 장애(첫 실패 {it.reason})", f"{it.count}회"))
         elif it.kind == SOURCE_CAP_DROPPED:
             print(
                 f"::error title=신규 상한 초과 폐기::[{it.key}] 신규 {it.found}건 중 상한 "
