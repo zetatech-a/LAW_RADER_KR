@@ -95,6 +95,23 @@ def test_a_pinned_notice_on_every_page_neither_repeats_nor_hides_the_rest():
     assert pages.asked == [1, 2, 3]
 
 
+def test_a_bill_listed_long_after_it_was_proposed_is_not_dropped_silently():
+    late = [("늦게 오른 의안", day(9)), ("은행법 개정안", day(2)), ("지난 의안", day(12))]
+    week = read(Pages(late, key="assembly_bill"), "assembly_bill")
+    assert [p.title for p in week.posts] == ["은행법 개정안"]
+    assert "1건" in week.problem and "제안일" in week.problem
+    assert week.problem in weekly.render([week], TODAY)
+    # 제안일 순서대로면 경고가 없다. 고정 공지가 맨 위에 오는 다른 소스도 마찬가지다.
+    assert read(Pages(late[1:], key="assembly_bill"), "assembly_bill").problem == ""
+    assert read(Pages(late)).problem == ""
+
+
+def test_the_page_says_bills_are_counted_by_the_day_they_were_proposed():
+    bills = weekly.SourceWeek("assembly_bill", "계류의안", True)
+    assert "제안일 기준" in weekly.render([bills], TODAY)
+    assert "제안일 기준" not in weekly.render([weekly.SourceWeek("fsc_press", "x", True)], TODAY)
+
+
 def test_a_page_without_dates_is_shown_and_does_not_read_the_whole_board():
     pages = Pages([("날짜 없음", ""), ("이상함", "어제")], [("뒤쪽", day(1))])
     week = read(pages)
