@@ -1,0 +1,92 @@
+{
+ "fsc_press": [
+  {
+   "title": "[가상] 은행 가계대출 관리 방안",
+   "url": "https://example.org/fsc_press/0",
+   "date": "2026-12-23"
+  },
+  {
+   "title": "[가상] 대부분의 지역에서 설명회 개최",
+   "url": "https://example.org/fsc_press/1",
+   "date": "2026-12-22"
+  },
+  {
+   "title": "[가상] 지난달 보도자료",
+   "url": "https://example.org/fsc_press/2",
+   "date": "2026-11-20"
+  }
+ ],
+ "fsc_legislation": [
+  {
+   "title": "[가상] 「대부업 등의 등록 및 금융이용자 보호에 관한 법률 시행령」 일부개정령안 입법예고",
+   "url": "https://example.org/fsc_legislation/0",
+   "date": "2026-12-21"
+  },
+  {
+   "title": "[가상] 보험업감독규정 일부개정고시안 규정변경예고",
+   "url": "https://example.org/fsc_legislation/1",
+   "date": "2026-12-17"
+  }
+ ],
+ "fss_press": [
+  {
+   "title": "[가상] 저축은행·상호금융 연체율 현황",
+   "url": "https://example.org/fss_press/0",
+   "date": "2026-12-18"
+  }
+ ],
+ "fss_admin_guidance": [
+  {
+   "title": "[가상] 온투업권 연계대출 행정지도 연장 예고",
+   "url": "https://example.org/fss_admin_guidance/0",
+   "date": "2026-12-20"
+  }
+ ],
+ "fss_rule_amendment": [
+  {
+   "title": "[가상] 여신전문금융업감독업무시행세칙 개정 예고",
+   "url": "https://example.org/fss_rule_amendment/0",
+   "date": "2026-12-19"
+  }
+ ],
+ "fss_sanction": [
+  {
+   "title": "[가상] 가나증권 검사결과 제재",
+   "url": "https://example.org/fss_sanction/0",
+   "date": "2026-11-24"
+  }
+ ],
+ "fss_mgmt_notice": [
+  {
+   "title": "[가상] 다라자산운용 경영유의사항",
+   "url": "https://example.org/fss_mgmt_notice/0",
+   "date": "날짜 확인 중"
+  }
+ ],
+ "better_reply": [
+  {
+   "title": "[가상] [법령해석] 선불전자지급수단 발행 문의",
+   "url": "https://example.org/better_reply/0",
+   "date": "2026-10-30"
+  }
+ ],
+ "pipc_press": [
+  {
+   "title": "[가상] 과징금 부과 의결",
+   "url": "https://example.org/pipc_press/0",
+   "date": "2026-12-24"
+  }
+ ],
+ "assembly_bill": [
+  {
+   "title": "[가상] 가상자산 이용자 보호 등에 관한 법률 일부개정법률안 (홍길동의원 등 10인)",
+   "url": "https://example.org/assembly_bill/0",
+   "date": "2026-12-23"
+  },
+  {
+   "title": "[가상] 국민건강보험법 일부개정법률안 (홍길동의원 등 10인)",
+   "url": "https://example.org/assembly_bill/1",
+   "date": "2026-12-23"
+  }
+ ]
+}

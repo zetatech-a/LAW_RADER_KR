@@ -23,6 +23,20 @@ git status --short state/   # must print nothing
 
 Good: both runs end with `결과: 4개 항목 모두 추출` and `exit=0`, and the text files read like the email a subscriber gets.
 
+## A week of posts by sector
+
+Reaches: `src/sectors.py`, the 7-day window, `src/weekly.py` HTML. Reads a saved, made-up list instead of the sites.
+
+```bash
+D=$(mktemp -d)
+python -m src.weekly --posts tests/fixtures/synthetic/weekly_posts.json --today 2026-12-24 --out "$D/weekly.html"; echo "exit=$?"
+grep -o '<h2>[^<]*' "$D/weekly.html"
+```
+
+Good: `목록을 받은 소스 10/11곳`, `exit=0`, `대부 1건` first, then the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Without `--posts` it reads the real sites: leave that to a workflow.
+
+## Checks on both
+
 - **See it fail once.** Point `--source fss_rule_amendment` at the `seqno_280.html` file: the exit code is no longer 0, because the four sections do not match.
 - Email layout changes: open the `.html` file in the browser tool and look at it.
 - Other sources (FSC, better.fsc, PIPC, Assembly) have no offline preview yet. Use their fixture tests, say so in the PR, and add a preview here when a unit builds one.

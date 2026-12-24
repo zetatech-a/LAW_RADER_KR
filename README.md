@@ -749,6 +749,20 @@ node --test google-apps-script/test/*.test.mjs
 `wrangler dev` 로 로컬 Worker 를 띄우고 `LRK_WORKER_E2E_URL`(127.0.0.1 만 허용)·`LRK_WORKER_E2E_TOKEN`·
 `LRK_WORKER_E2E_HASH_KEY` 를 지정했을 때만 실행됩니다(지정하지 않으면 skip).
 
+## 한 주 요약 (업권별)
+
+```bash
+python -m src.weekly --out weekly.html
+```
+
+켜진 소스의 목록만 읽어 오늘과 그 앞 7일의 글을 업권별로 묶은 HTML 한 장을 만듭니다. 메일을 보내지 않고 `state/` 를 읽거나 바꾸지 않으며 AI 를 부르지 않습니다.
+
+- **업권**은 제목에 나온 낱말로 나눕니다(`src/sectors.py`: 대부·은행·저축은행·상호금융·보험·금융투자·여신전문·온라인투자연계금융·전자금융·가상자산·개인정보). 한 글이 여러 업권에 나올 수 있고, 읽지 못한 글은 따로 모아 보여 줍니다. 계류의안은 업권을 읽은 것만 싣고 나머지는 건수만 적습니다.
+- **검사결과 제재와 회신사례**는 목록 날짜가 게시일이 아니라 결정일이라, 최근 90일을 "결정일 기준"으로 따로 싣습니다.
+- 받지 못했거나 끝까지 읽지 못한 소스, 날짜를 읽지 못한 글이 화면에 나옵니다. 목록을 받은 소스가 8곳보다 적으면 HTML 은 쓰되 종료 코드 1 로 끝납니다.
+- 의안은 `ASSEMBLY_API_KEY` 가 있어야 나옵니다. 없으면 "목록 0건"으로 표시됩니다.
+- `--posts <JSON> --today <날짜>` 를 주면 네트워크 없이 저장한 목록으로 만듭니다(예: `tests/fixtures/synthetic/weekly_posts.json`).
+
 ## 소스 점검 (파서가 깨졌을 때)
 
 사이트 개편 등으로 특정 소스가 `파싱 0건` 으로 나오면, 메일·상태 변경 없이 점검만 하는 검증 도구를 사용합니다.
@@ -804,6 +818,7 @@ src/
   assembly_summary.py       # 계류의안 배치 3줄 요약(최대 25건/요청, BILL_ID 로 매핑,
                             #   배치별 공정 시간배분 + 호출 텔레메트리)
   backlog_guard.py          # 의안 외 소스 과거분 보호장치(이상 신호 시 최근 게시일만 발송)
+  weekly.py  sectors.py     # 한 주 글을 업권별로 묶은 HTML / 제목에서 업권 읽기(메일·state 없음)
   snippet.py                # 요약 실패 시 쓰는 원문 발췌 정제(제목 중복·상용구 제거)
                             #   + 의안 전용 다구간 발췌(build_assembly_fallback_lines)
   models.py                 # Post, Attachment
