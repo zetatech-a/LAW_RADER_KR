@@ -69,6 +69,7 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
     week = SourceWeek(source.key, source.name)
     oldest = today - timedelta(days=DECISION_DAYS.get(source.key, WINDOW_DAYS))
     seen: set[str] = set()
+    all_days: list[date] = []
     for page in range(1, max(1, max_pages) + 1):
         try:
             batch = scraper.fetch_list(limit, page=page)
@@ -89,6 +90,12 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
         week.undated += [p for p, d in dated if d is None]
         inside = [p for p, d in dated if d is not None and d >= oldest]
         week.posts += inside
+        if source.key == ASSEMBLY_SOURCE_KEY:
+            all_days += [d for _, d in dated if d is not None]
+            # 의안 목록에는 고정 공지가 없다. 오래된 제안일이 기간 안의 의안보다 위에 있으면 늦게 오른 것이다.
+            last = max((i for i, d in enumerate(all_days) if d >= oldest), default=0)
+            if late := sum(d < oldest for d in all_days[:last]):
+                week.problem = f"제안일이 {WINDOW_DAYS}일보다 오래된 의안 {late}건이 새 의안 사이에 있음(늦게 목록에 오른 것일 수 있음)"
         if not inside:
             return week
     week.problem = f"{max_pages}쪽까지만 읽음(더 오래된 글이 남아 있을 수 있음)"
@@ -158,7 +165,7 @@ def render(weeks: list[SourceWeek], today: date) -> str:
     body = [f"<h1>금융 규제 한 주 요약 ({today - timedelta(days=WINDOW_DAYS)} ~ {today})</h1>",
             f"<p>새 글 {len(recent)}건, 목록을 받은 소스 {received}/{len(weeks)}곳</p>"]
     if problems := [w for w in weeks if w.problem]:
-        body.append('<div class="warn"><p><b>끝까지 받지 못한 소스 '
+        body.append('<div class="warn"><p><b>확인이 필요한 소스 '
                     f"{len(problems)}곳</b> — 아래 목록에 이 소스의 글이 빠져 있을 수 있습니다.</p><ul>"
                     + "".join(f"<li>{escape(w.name)}: {escape(w.problem)}</li>" for w in problems) + "</ul></div>")
     body.append('<p class="meta">업권은 제목에 나온 낱말로 나눈 것이라 틀리거나 빠질 수 있습니다. '
@@ -171,6 +178,9 @@ def render(weeks: list[SourceWeek], today: date) -> str:
     body.append(f"<h2>업권을 읽지 못한 글 {len(unread)}건</h2>" + (_list(unread) if unread else "<p>없음</p>"))
     if bills:
         body.append(f'<p class="meta">이 밖에 업권을 읽지 못한 계류의안 {bills}건은 건수만 적습니다.</p>')
+    if any(w.key == ASSEMBLY_SOURCE_KEY for w in weeks):
+        body.append(f'<p class="meta">계류의안은 제안일 기준입니다. 제안하고 {WINDOW_DAYS}일 넘게 지나 목록에 오른 의안은 '
+                    "여기에 나오지 않습니다(매일 메일에는 나옵니다).</p>")
     if decided:
         days = max(DECISION_DAYS.values())
         body.append(f"<h2>제재·회신사례 (결정일 기준 최근 {days}일) {len(decided)}건</h2>"
