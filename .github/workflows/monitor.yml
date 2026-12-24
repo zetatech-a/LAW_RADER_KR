@@ -35,7 +35,14 @@ concurrency:
 jobs:
   monitor:
     if: ${{ github.event_name != 'schedule' || vars.CLOUDFLARE_SCHEDULER_ENABLED != 'true' }}
-    runs-on: ubuntu-latest
+    # Windows 러너는 Azure 에서만 돈다. ubuntu-latest 는 AWS 에도 배정되는데(2026-10-28~),
+    # AWS 에서는 금융위·금융규제포털·개인정보위·국회 접속이 자주 막힌다(README "알려진 한계").
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"   # Windows 기본 인코딩(cp1252)에서 한글 로그가 깨지지 않게 한다.
     steps:
       - name: Log trigger metadata
         env:
@@ -107,13 +114,16 @@ jobs:
         env:
           STATE_BRANCH: ${{ github.ref_name }}
         run: |
-          if [[ -z "$(git status --porcelain state/)" ]]; then
+          # 먼저 stage 한 뒤 비교한다. Windows 는 CRLF 로 저장하므로 git status 는 내용이
+          # 같아도 '변경됨'으로 보고, 그대로 커밋하면 '커밋할 것 없음'으로 job 이 실패한다.
+          # stage 할 때 .gitattributes 에 따라 LF 로 정규화된다.
+          git add state/
+          if git diff --cached --quiet -- state/; then
             echo "state 변경 없음"
             exit 0
           fi
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add state/
           git commit -m "chore: update monitor state [skip ci]"
           python scripts/push_state.py --branch "$STATE_BRANCH"
           # 원격 반영이 확인된 뒤에만 찍는다(애플리케이션의 'state 로컬 저장 완료'와

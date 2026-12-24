@@ -7,6 +7,7 @@ Variables)이다. Variable 은 자동으로 프로세스 환경에 들어오지 
 있으므로 여기서 못박는다.
 """
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -120,3 +121,39 @@ def test_monitor_concurrency_protection_is_unchanged():
     concurrency = doc["concurrency"]
     assert concurrency["group"] == "law-rader-monitor"
     assert concurrency["cancel-in-progress"] is False
+
+
+# ── Windows 러너(2026-12-24) ────────────────────────────────────────────────
+def test_monitor_runs_on_windows_with_bash_and_utf8():
+    """ubuntu-latest 는 정부 사이트가 자주 막히는 AWS 에도 배정된다."""
+    job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["monitor"]
+    assert job["runs-on"] == "windows-latest"
+    assert job["defaults"]["run"]["shell"] == "bash"
+    assert job["env"]["PYTHONUTF8"] == "1"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows 의 bash 는 WSL 실행기일 수 있다")
+def test_commit_step_ignores_crlf_only_rewrite(commit_step, tmp_path):
+    """새 글이 없는 실행에서 Windows 가 CRLF 로 다시 저장해도 job 이 실패하지 않는다."""
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    root = WORKFLOW.parent.parent.parent
+    (tmp_path / ".gitattributes").write_bytes((root / ".gitattributes").read_bytes())
+    seen = tmp_path / "state" / "seen.json"
+    seen.parent.mkdir()
+    seen.write_bytes(b'{\n  "a": 1\n}')
+    git("init", "-q")
+    git("config", "user.name", "t")
+    git("config", "user.email", "t@example.invalid")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    seen.write_bytes(b'{\r\n  "a": 1\r\n}')
+
+    proc = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", commit_step["run"]],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "state 변경 없음" in proc.stdout
