@@ -15,7 +15,7 @@ jobs:
   probe:
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 5
       matrix:
         os: [windows-latest, ubuntu-latest]
         n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -35,63 +35,44 @@ jobs:
               print(f"PROBE {h} {r} {time.time() - t:.2f}s", flush=True)
           PY
           python probe.py
-  tests:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt pytest
-      - run: python -m pytest -q
-  dry-run:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        n: [1, 2, 3]
+  monitor-path:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt
-      - name: Monitor dry run
+      - run: pip install -r requirements.txt pytest
+      - name: Dry run with one post per source treated as new
         env:
           ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
-        run: python -m src.main --dry-run --no-llm
-      - name: SMTP certificate check (no login, no mail)
-        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          d = json.load(open("state/seen.json", encoding="utf-8"))
+          for k, v in d.items():
+              if isinstance(v, dict) and v.get("seen"): print("TRIAL drop", k, len(v["seen"])); v["seen"].pop(0)
+          json.dump(d, open(os.path.join(os.environ["RUNNER_TEMP"], "trial.json"), "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+          python -m src.main --dry-run --no-llm --state "$RUNNER_TEMP/trial.json"
+      - name: Real commit step against a throwaway local remote
         env:
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          STATE_BRANCH: trial
         run: |
-          python - <<'PY'
-          import os, smtplib
-          from src.notifier import _smtp_tls_context
-          with smtplib.SMTP(os.environ["SMTP_HOST"] or "smtp.gmail.com", int(os.environ["SMTP_PORT"] or 587), timeout=30) as s:
-              s.starttls(context=_smtp_tls_context())
-              print("TRIAL smtp tls verified", s.sock.version())
-          PY
-      - name: State save and push to a throwaway local remote
-        if: always()
-        run: |
-          python -c "from src.state import State; State('state/seen.json').save()"
-          echo "TRIAL status after identical save: [$(git status --porcelain state/)]"
+          python -c "import yaml; print(next(s['run'] for s in yaml.safe_load(open('.github/workflows/monitor.yml', encoding='utf-8'))['jobs']['monitor']['steps'] if s.get('name') == 'Commit updated state'))" | tr -d '\r' > "$RUNNER_TEMP/commit.sh"
           git clone -q --bare . ../scratch.git
-          git remote add scratch ../scratch.git
-          git config user.name trial; git config user.email trial@example.invalid
-          git checkout -q -b trial
-          git push -q scratch trial
+          git remote set-url origin "$(cygpath -m "$PWD/../scratch.git")"
+          git checkout -q -b trial && git push -q origin trial
+          python -c "from src.state import State; State('state/seen.json').save()"
+          echo "TRIAL unchanged save:"; bash --noprofile --norc -e -o pipefail "$RUNNER_TEMP/commit.sh"; echo "TRIAL rc=$?"
           python - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("state/seen.json"); d = json.loads(p.read_text(encoding="utf-8"))
-          d["trial_한글"] = 1
-          p.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+          import json
+          p = "state/seen.json"; d = json.load(open(p, encoding="utf-8")); d["trial_한글"] = 1
+          json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           PY
-          git add state/ && git commit -q -m "trial 한글"
+          echo "TRIAL changed save:"; bash --noprofile --norc -e -o pipefail "$RUNNER_TEMP/commit.sh"; echo "TRIAL rc=$?"
           echo "TRIAL diff: $(git diff --shortstat HEAD^ HEAD)"
-          echo "TRIAL CR lines in commit: $(git show HEAD:state/seen.json | grep -c $'\r' || true)"
-          python scripts/push_state.py --remote scratch --branch trial
+          python -c "import subprocess as s; b=s.run(['git','show','HEAD:state/seen.json'],capture_output=True).stdout; print('TRIAL bytes', len(b), 'CR', b.count(b'\r'), 'korean ok', '한글' in b.decode('utf-8'))"
           echo "TRIAL remote matches: $([ "$(git rev-parse HEAD)" = "$(git --git-dir=../scratch.git rev-parse trial)" ] && echo yes || echo no)"
+      - if: always()
+        run: git checkout -q -- . ; python -m pytest -q
