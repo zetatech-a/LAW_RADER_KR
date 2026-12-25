@@ -6128,23 +6128,23 @@
       },
       "PRC_185E433271074DBE9A30536CAD251F": {
         "first_seen_at": "2026-12-25T00:15:04Z",
-        "attempts": 10,
+        "attempts": 11,
         "title": "민사소송법 일부개정법률안 (송옥주의원 등 13인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_185E433271074DBE9A30536CAD251F",
         "date": "2026-12-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-25T06:53:35Z"
+        "last_attempt_at": "2026-12-25T07:38:39Z"
       },
       "PRC_97C2B13545594DEA90F1A95F9EDF53": {
         "first_seen_at": "2026-12-25T00:15:04Z",
-        "attempts": 10,
+        "attempts": 11,
         "title": "형사소송법 일부개정법률안 (김동아의원 등 12인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_97C2B13545594DEA90F1A95F9EDF53",
         "date": "2026-12-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-25T06:53:35Z"
+        "last_attempt_at": "2026-12-25T07:38:39Z"
       }
     }
   },
