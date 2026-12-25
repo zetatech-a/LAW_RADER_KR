@@ -27,7 +27,7 @@ from .config import SourceConfig, load_config
 from .fetcher import Fetcher
 from .models import ASSEMBLY_SOURCE_KEY, Post
 from .scrapers import build_scraper
-from .sectors import SECTORS, classify
+from .sectors import SECTORS, sectors_of
 
 log = logging.getLogger(__name__)
 
@@ -38,8 +38,6 @@ MIN_SOURCES = 8
 # 목록 날짜가 게시일이 아니라 결정일인 소스(backlog_guard 와 같은 표). 결정 뒤 몇 주~몇 달
 # 지나 게시되므로 7일로 자르면 새 글이 사라진다. 따로 모아 '결정일 기준'으로 싣는다.
 DECISION_DAYS = SOURCE_DEFAULT_MAX_AGE_DAYS
-# 상시 붙이는 업권: 제목에 업권 낱말이 없어도 소관이 정해진 소스.
-_SOURCE_SECTORS = {"pipc_notice": ("개인정보",), "pipc_press": ("개인정보",)}
 
 
 class ListSource(Protocol):
@@ -56,11 +54,6 @@ class SourceWeek:
     problem: str = ""
     posts: list[Post] = field(default_factory=list)      # 기간 안
     undated: list[Post] = field(default_factory=list)    # 날짜를 읽지 못함
-
-
-def sectors_of(post: Post) -> tuple[str, ...]:
-    found = {*classify(post.title), *_SOURCE_SECTORS.get(post.source_key, ())}
-    return tuple(s for s in SECTORS if s in found)
 
 
 def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit: int,

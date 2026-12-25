@@ -19,6 +19,7 @@ from .models import (
     ProposalContentStatus,
 )
 from .reply_excerpt import build_reply_excerpt_rows
+from .sectors import sectors_of
 from .snippet import (
     SNIPPET_LIMIT,
     BodyKind,
@@ -34,6 +35,8 @@ from .snippet import (
 )
 
 log = logging.getLogger(__name__)
+
+_SECTOR_LABEL = "업권(제목 기준)"
 
 
 def _esc(s: str) -> str:
@@ -427,6 +430,19 @@ def _excerpt_block(label: str, lines: list[str], accent: str, *, notice: bool = 
     )
 
 
+def _sector_label(p: Post) -> str:
+    """'업권(제목 기준): 대부, 은행'. 읽지 못했거나 실패하면 빈 문자열이다.
+
+    표시일 뿐이다. 글을 거르거나 순서를 바꾸지 않으며, 어떤 예외도 메일 발송을 막지 않는다.
+    """
+    try:
+        found = sectors_of(p)
+        return f"{_SECTOR_LABEL}: {', '.join(found)}" if found else ""
+    except Exception as e:  # noqa: BLE001 — 표시 하나 때문에 메일이 멈추면 안 된다
+        log.warning("[%s] 업권 표시 실패(%s)", p.source_key, type(e).__name__)
+        return ""
+
+
 def _card(p: Post, accent: str) -> str:
     """게시글 1건 카드."""
     rows = [
@@ -439,6 +455,12 @@ def _card(p: Post, accent: str) -> str:
         rows.append(
             f"<div style='margin:6px 0 0;font-size:12px;color:#94a3b8'>"
             f"{_esc(p.date)}</div>"
+        )
+
+    sector = _sector_label(p)
+    if sector:
+        rows.append(
+            f"<div style='margin:4px 0 0;font-size:12px;color:#475569'>{_esc(sector)}</div>"
         )
 
     block = _summary_block(p, accent)
@@ -633,6 +655,9 @@ def _text_sections(posts_by_source: dict[str, list[Post]]) -> list[str]:
         lines.append(f"\n[{source_name}] ({len(posts)}건)")
         for p in posts:
             lines.append(f"  - {p.title}  {p.date}".rstrip())
+            sector = _sector_label(p)
+            if sector:
+                lines.append(f"    {sector}")
             if p.source_key in FSS_SECTION_TITLES_BY_SOURCE:
                 lines.extend(_rule_text_lines(p))
             elif p.details:
