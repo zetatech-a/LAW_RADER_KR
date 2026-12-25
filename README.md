@@ -762,6 +762,7 @@ python -m src.weekly --out weekly.html
 - **계류의안**은 목록에 오른 날이 아니라 제안일로 자릅니다. 제안하고 7일 넘게 지나 목록에 오른 의안은 나오지 않으며, 읽은 목록에서 그런 의안이 보이면 건수를 경고로 적습니다. 매일 메일은 날짜로 거르지 않아 영향이 없습니다.
 - 받지 못했거나 끝까지 읽지 못한 소스, 날짜를 읽지 못한 글이 화면에 나옵니다. 목록을 받은 소스가 8곳보다 적으면 HTML 은 쓰되 종료 코드 1 로 끝납니다.
 - 의안은 `ASSEMBLY_API_KEY` 가 있어야 나옵니다. 없으면 "목록 0건"으로 표시됩니다.
+- **매주 자동 실행**(`.github/workflows/weekly.yml`): 금요일 마지막 운영 수집(18:07 KST)이 끝나면 이어서 돌고, 결과를 30일 보존 아티팩트 `weekly` 로 올립니다. 보는 곳: Actions → `Weekly sector digest` → 가장 최근의 성공·실패 실행(회색 '건너뜀'은 금요일 마지막 수집이 아닌 회차) → Artifacts. 손으로 돌리려면 `Run workflow` 를 누릅니다. 쓰는 Secret 은 `ASSEMBLY_API_KEY` 하나이고 메일은 보내지 않습니다. 공개 저장소라 아티팩트는 GitHub 에 로그인한 누구나 받을 수 있어 제목·날짜·링크만 싣습니다.
 - `--posts <JSON> --today <날짜>` 를 주면 네트워크 없이 저장한 목록으로 만듭니다(예: `tests/fixtures/synthetic/weekly_posts.json`).
 
 ## 소스 점검 (파서가 깨졌을 때)
@@ -807,6 +808,7 @@ config.yaml                 # 수신자·발송옵션·모니터링 대상 목�
 .github/workflows/
   monitor.yml               # Dispatch 실행(수집→메일→state 커밋)
   verify.yml                # 소스 점검(수동 + 주 1회 예약)
+  weekly.yml                # 금요일 마지막 수집 뒤 한 주 요약(아티팩트만, 메일 없음)
 cloudflare-scheduler/       # Cron Trigger 및 GitHub Dispatch Worker
 cloudflare-subscription/    # 수신 기관 설정 Worker + D1 마이그레이션 + 테스트(DEPLOY.md 배포 가이드)
 google-apps-script/         # 인증번호 메일 발송 전용 Apps Script 웹앱 + Node 테스트

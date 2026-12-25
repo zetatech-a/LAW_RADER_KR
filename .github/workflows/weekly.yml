@@ -1,0 +1,78 @@
+name: Weekly sector digest
+
+# 금요일 마지막 운영 수집(monitor.yml, 09:07 UTC = 18:07 KST)이 끝나면 이어서 한 주 요약을
+# 만들어 30일 보존 아티팩트 `weekly` 로 올린다 (docs/plans/weekly-sector-digest.md U4).
+# 메일을 보내지 않고 state/ 를 읽거나 바꾸지 않으며 AI 를 부르지 않는다.
+#
+# 따로 예약하지 않고 운영 수집에 이어 도는 까닭: 운영 수집과 같은 러너·시간대라야 접속이
+# 되는지 함께 드러나고, 같은 사이트에 동시에 요청하지 않는다. workflow_run 은 운영 수집이
+# 끝날 때마다 오므로 아래 if 와 '금요일인지 확인' 단계가 나머지를 거른다.
+on:
+  workflow_run:
+    workflows: ["LAW RADER KR monitor"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 운영 수집(law-rader-monitor)과 다른 묶음이라 운영 수집을 기다리게 하지 않는다.
+concurrency:
+  group: law-rader-weekly
+  cancel-in-progress: false
+
+jobs:
+  weekly:
+    # 건너뛴 예약 실행(schedule / skipped)에는 이어 돌지 않는다. 운영 수집이 실패해도 요약은 만든다.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion != 'skipped' &&
+           contains(github.event.workflow_run.created_at, 'T09:')) }}
+    runs-on: windows-latest  # monitor.yml 과 같은 까닭(ubuntu 러너는 접속이 자주 막힌다)
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: 금요일인지 확인
+        id: day
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          STARTED: ${{ github.event.workflow_run.created_at }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] || [ "$(date -u -d "$STARTED" +%u)" = 5 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "금요일 마지막 수집이 아니라 건너뜀"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.day.outputs.run == 'true'
+
+      - uses: actions/setup-python@v7
+        if: steps.day.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        if: steps.day.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      # 목록을 받은 소스가 8곳보다 적으면 종료 코드 1 이다. 그래도 HTML 은 올린다.
+      - name: 한 주 요약 만들기
+        if: steps.day.outputs.run == 'true'
+        env:
+          ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
+        run: python -m src.weekly --out weekly.html
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.day.outputs.run == 'true' }}
+        with:
+          name: weekly
+          path: weekly.html
+          if-no-files-found: error
+          retention-days: 30
