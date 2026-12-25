@@ -1,26 +1,22 @@
 {
-  "fsc_press": {
+  "fss_press": {
     "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
+    "since": "2026-12-25T04:54:21Z"
   },
-  "fsc_legislation": {
+  "fss_admin_guidance": {
     "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
+    "since": "2026-12-25T04:54:21Z"
   },
-  "better_reply": {
+  "fss_rule_amendment": {
     "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
+    "since": "2026-12-25T04:54:21Z"
   },
-  "pipc_notice": {
+  "fss_sanction": {
     "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
+    "since": "2026-12-25T04:54:21Z"
   },
-  "pipc_press": {
+  "fss_mgmt_notice": {
     "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
-  },
-  "assembly_bill": {
-    "failures": 1,
-    "since": "2026-12-25T04:39:46Z"
+    "since": "2026-12-25T04:54:21Z"
   }
 }
