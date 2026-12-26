@@ -3,7 +3,8 @@
     python -m src.weekly --out weekly.html
     python -m src.weekly --out weekly.html --posts 저장한목록.json --today 2026-12-24   # 네트워크 없이
 
-켜진 소스의 **목록만** 읽는다(상세·첨부·AI 없음). 메일을 보내지 않고 state/ 를 읽지도
+켜진 소스의 **목록만** 읽는다(첨부·AI 없음). 예외는 의견 제출 마감이 있는 예고 3개 소스로,
+마감일을 알려면 상세 페이지를 열어야 한다(src/deadlines.py, 소스당 30건까지). 메일을 보내지 않고 state/ 를 읽지도
 쓰지도 않는다. 요청 간격과 최대 페이지 수는 운영 수집과 같은 설정(fetch.*)을 따른다.
 
 보여 주지 못한 것을 숨기지 않는다: 목록을 받지 못한 소스, 도중에 끊긴 소스, 날짜나
@@ -24,6 +25,7 @@ from urllib.parse import urlsplit
 
 from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
 from .config import SourceConfig, load_config
+from .deadlines import NOTICE_DAYS, NOTICE_SOURCES, Deadline, read_deadlines
 from .fetcher import Fetcher
 from .models import ASSEMBLY_SOURCE_KEY, Post
 from .scrapers import build_scraper
@@ -44,6 +46,7 @@ _SOURCE_SECTORS = {"pipc_notice": ("개인정보",), "pipc_press": ("개인정�
 
 class ListSource(Protocol):
     def fetch_list(self, limit: int, page: int = 1) -> list[Post]: ...
+    def open_page(self, post: Post) -> str: ...
 
 
 @dataclass
@@ -56,6 +59,8 @@ class SourceWeek:
     problem: str = ""
     posts: list[Post] = field(default_factory=list)      # 기간 안
     undated: list[Post] = field(default_factory=list)    # 날짜를 읽지 못함
+    notices: list[Post] = field(default_factory=list)    # 마감일을 읽을 예고(최근 NOTICE_DAYS 일, 날짜 없는 글 포함)
+    deadlines: list[Deadline] = field(default_factory=list)
 
 
 def sectors_of(post: Post) -> tuple[str, ...]:
@@ -67,7 +72,9 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
                 max_pages: int) -> SourceWeek:
     """기간 안의 글이 더 없을 때까지 목록을 읽는다. 어떤 실패도 밖으로 던지지 않는다."""
     week = SourceWeek(source.key, source.name)
-    oldest = today - timedelta(days=DECISION_DAYS.get(source.key, WINDOW_DAYS))
+    shown_from = today - timedelta(days=DECISION_DAYS.get(source.key, WINDOW_DAYS))
+    is_notice = source.key in NOTICE_SOURCES
+    oldest = today - timedelta(days=NOTICE_DAYS) if is_notice else shown_from
     seen: set[str] = set()
     all_days: list[date] = []
     for page in range(1, max(1, max_pages) + 1):
@@ -89,7 +96,9 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
         dated = [(p, parse_post_date(p.date)) for p in fresh]
         week.undated += [p for p, d in dated if d is None]
         inside = [p for p, d in dated if d is not None and d >= oldest]
-        week.posts += inside
+        week.posts += [p for p, d in dated if d is not None and d >= shown_from]
+        if is_notice:
+            week.notices += [p for p, d in dated if d is None or d >= oldest]
         if source.key == ASSEMBLY_SOURCE_KEY:
             all_days += [d for _, d in dated if d is not None]
             # 의안 목록에는 고정 공지가 없다. 오래된 제안일이 기간 안의 의안보다 위에 있으면 늦게 오른 것이다.
@@ -114,7 +123,10 @@ def collect(sources: list[SourceConfig], build, *, today: date, limit: int,
         except Exception as e:  # noqa: BLE001
             weeks.append(SourceWeek(source.key, source.name, problem=f"목록 수집 실패({type(e).__name__})"))
             continue
-        weeks.append(read_source(source, scraper, today=today, limit=limit, max_pages=max_pages))
+        week = read_source(source, scraper, today=today, limit=limit, max_pages=max_pages)
+        if week.notices:
+            week.deadlines = read_deadlines(week.notices, scraper.open_page)
+        weeks.append(week)
     return weeks
 
 
@@ -124,17 +136,22 @@ _STYLE = (
     "body{font:16px/1.6 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#1c2430;background:#fff}"
     "h1{font-size:1.5rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #d9dee6}"
     "ul{padding-left:1.2rem}li{margin:.4rem 0}.meta{color:#566072;font-size:.9rem}"
-    ".warn{border-left:4px solid #a3261b;padding:.2rem .8rem;background:#fdf3f2}summary{cursor:pointer}"
+    "table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.4rem .6rem .4rem 0;border-bottom:1px solid #d9dee6}"
+    ".day{white-space:nowrap}.warn{border-left:4px solid #a3261b;padding:.2rem .8rem;background:#fdf3f2}summary{cursor:pointer}"
 )
 
 
-def _item(post: Post, *, tags: bool = False) -> str:
+def _title(post: Post) -> str:
     title = escape(post.title)
     if urlsplit(post.url).scheme in ("http", "https"):
         title = f'<a href="{escape(post.url)}" rel="noreferrer">{title}</a>'
+    return title
+
+
+def _item(post: Post, *, tags: bool = False) -> str:
     found = ", ".join(sectors_of(post)) if tags else ""
     meta = " · ".join(escape(x) for x in (post.date or "날짜 없음", post.source_name, found) if x)
-    return f'<li>{title}<br><span class="meta">{meta}</span></li>'
+    return f'<li>{_title(post)}<br><span class="meta">{meta}</span></li>'
 
 
 def _list(posts: list[Post], *, tags: bool = False) -> str:
@@ -142,6 +159,30 @@ def _list(posts: list[Post], *, tags: bool = False) -> str:
         d = parse_post_date(p.date)
         return (-d.toordinal() if d else 0, p.source_name, p.title)
     return "<ul>" + "".join(_item(p, tags=tags) for p in sorted(posts, key=newest)) + "</ul>"
+
+
+def _deadline_table(weeks: list[SourceWeek], today: date) -> str:
+    """아직 남은 마감을 가까운 순서로. 날짜를 읽지 못한 예고는 맨 아래에 이유와 함께 남긴다."""
+    found = [d for w in weeks for d in w.deadlines]
+    ahead = sorted((d for d in found if d.date and d.date >= today), key=lambda d: (d.date, d.post.title))
+    unclear = [d for d in found if d.date is None]
+    head = f"<h2>의견 제출 마감 {len(ahead)}건</h2>"
+    if not ahead and not unclear:
+        return head + '<p class="meta">읽은 예고 가운데 마감이 남은 것이 없습니다.</p>'
+    rows = []
+    for d in ahead + unclear:
+        if d.date:
+            left = (d.date - today).days
+            when = f"<b>{d.date}</b><br>" + ("오늘 마감" if not left else f"{left}일 남음")
+        else:
+            when = "<b>날짜 확인 필요</b>"
+        why = f"{d.note}: {d.raw}" if d.note and d.raw else d.note
+        meta = " · ".join(escape(x) for x in (
+            d.post.source_name, f"{d.post.date or '날짜 없음'} 게시", ", ".join(sectors_of(d.post)), why) if x)
+        rows.append(f'<tr><td class="day">{when}</td><td>{_title(d.post)}<br><span class="meta">{meta}</span></td></tr>')
+    note = f" 날짜를 읽지 못한 예고 {len(unclear)}건은 아래쪽에 있습니다." if unclear else ""
+    return (f'{head}<p class="meta">최근 {NOTICE_DAYS}일 안에 게시된 예고를 읽었습니다.{note}</p>'
+            f'<table><thead><tr><th>마감</th><th>예고</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
 
 
 def render(weeks: list[SourceWeek], today: date) -> str:
@@ -170,6 +211,8 @@ def render(weeks: list[SourceWeek], today: date) -> str:
                     + "".join(f"<li>{escape(w.name)}: {escape(w.problem)}</li>" for w in problems) + "</ul></div>")
     body.append('<p class="meta">업권은 제목에 나온 낱말로 나눈 것이라 틀리거나 빠질 수 있습니다. '
                 "한 글이 여러 업권에 나올 수 있습니다. 내용은 원문에서 확인하세요.</p>")
+    if any(w.key in NOTICE_SOURCES for w in weeks):
+        body.append(_deadline_table(weeks, today))
     for sector, posts in by_sector.items():
         if posts:
             body.append(f"<h2>{sector} {len(posts)}건</h2>{_list(posts)}")
@@ -198,15 +241,30 @@ def render(weeks: list[SourceWeek], today: date) -> str:
 
 # --- 실행 -------------------------------------------------------------------
 
+class _LiveLists:
+    """운영 수집기의 목록 읽기에 상세 한 쪽 열기를 더한 것(첨부는 받지 않는다)."""
+
+    def __init__(self, source: SourceConfig, fetcher: Fetcher):
+        self.source, self.fetcher = source, fetcher
+        self.fetch_list = build_scraper(source, fetcher).fetch_list
+
+    def open_page(self, post: Post) -> str:
+        return self.fetcher.text(self.fetcher.get(post.url, referer=self.source.list_url))
+
+
 class _SavedLists:
     """--posts 파일로 도는 가짜 목록. 파일에 없는 소스는 '받지 못함'이 된다."""
 
     def __init__(self, source: SourceConfig, rows: list[dict]):
         self.posts = [Post(source.key, source.name, str(r.get("id") or r["url"]), r["title"], r["url"],
                            r.get("date", "")) for r in rows]
+        self.pages = {p.post_id: r["detail"] for p, r in zip(self.posts, rows) if "detail" in r}
 
     def fetch_list(self, limit: int, page: int = 1) -> list[Post]:
         return self.posts[(page - 1) * limit:page * limit]
+
+    def open_page(self, post: Post) -> str:
+        return self.pages[post.post_id]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -214,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="만들 HTML 파일")
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--posts", type=Path,
-                        help='네트워크 대신 읽을 JSON: {"소스 key": [{"title", "url", "date"}, …]}')
+                        help='네트워크 대신 읽을 JSON: {"소스 key": [{"title", "url", "date", "detail"(예고의 상세 HTML)}, …]}')
     parser.add_argument("--today", type=date.fromisoformat, help="기준일(기본: 오늘, KST)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -229,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         fetcher = Fetcher(timeout=cfg.fetch.timeout_sec, delay=cfg.fetch.delay_sec)
 
         def build(source: SourceConfig) -> ListSource:
-            return build_scraper(source, fetcher)
+            return _LiveLists(source, fetcher)
 
     today = args.today or datetime.now(_KST).date()
     weeks = collect(cfg.sources, build, today=today, limit=cfg.fetch.list_limit,

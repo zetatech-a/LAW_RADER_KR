@@ -97,7 +97,8 @@ def test_state_push_goes_through_the_bounded_retry_helper(commit_step):
 def test_state_commit_is_still_created_exactly_once(commit_step):
     run = str(commit_step.get("run", ""))
     assert run.count("git commit") == 1
-    assert "git add state/" in run
+    # 폴더째 stage 한다: 발송 장부(state/ledger/)도 워크플로 변경 없이 함께 저장된다.
+    assert "git add state/\n" in run
 
 
 def test_durable_success_is_logged_only_after_the_helper_succeeds(commit_step):
