@@ -27,7 +27,7 @@ python -m src.weekly --out weekly.html                # last 7 days by sector + 
 
 - Never run `python -m src.main` **without** `--dry-run` in a dev or agent session: it sends real email and mutates `state/seen.json`.
 - Tests must not touch the network; use fixtures under `tests/fixtures/`. `tests/conftest.py` clears `MAIL_TO`/`SUBSCRIPTION_*` from the shell for every test; legacy-pipeline modules opt into the full-send path with `pytestmark = pytest.mark.usefixtures("legacy_delivery")`.
-- When `cloudflare-subscription/` or `google-apps-script/` changes, also run `(cd cloudflare-subscription && npm ci && npm run check && npm test)` and `node --test google-apps-script/test/*.test.mjs` (both offline).
+- When `cloudflare-subscription/` or `google-apps-script/` changes, also run `(cd cloudflare-subscription && npm ci && npm run check && npm test)` and `node --test google-apps-script/test/*.test.mjs` (both offline; CI runs them on every PR).
 
 ## Non-negotiable invariants
 
@@ -77,16 +77,16 @@ python -m src.weekly --out weekly.html                # last 7 days by sector + 
 
 ## Autonomy
 
-- Default: proceed and merge. Agent PRs merge when `merge-gate` and CI (`test`) pass on the PR head (HQ `decisions/2026-12-08-automation-v3-autonomy-first.md`).
-- This repository has no ruleset because its operating workflows push to `main`, so GitHub auto-merge cannot be enabled (HTTP 422). Leave it off: the HQ plan queue merges a passing PR through the merge API, and never while `monitor.yml` is running (HQ `playbooks/runbooks/plan-queue.md` section 2).
-- The owner steers through product docs, vetoes with the `hold` label or a revert, and merges PRs that touch `.github/` or the protected paths in `.github/merge-gate.json`.
+- Default: proceed and merge. Every agent PR merges without a human when `merge-gate` and CI (`test`) pass on the PR head (HQ `decisions/2026-12-26-automation-v4-unattended-merge.md`).
+- This repository has no ruleset because its operating workflows push to `main`, so GitHub auto-merge cannot be enabled (HTTP 422). Leave it off: the `gate-merge` workflow merges a passing PR through the merge API, and never while `monitor.yml` is running. It cannot merge a PR that changes workflow files; the HQ plan queue merges those under the same conditions (HQ `playbooks/runbooks/plan-queue.md` section 2).
+- The owner steers through product docs, vetoes with the `hold` label or a revert, and approves owner-class PRs with a `/승인` comment. Owner class is only what `merge-gate` reports as `owner`: the gate itself, the protected paths and sections in `.github/merge-gate.json`, weakened safety tests, a guarded file moved or deleted, and workflows that gain a permission, secret, or outside action. The gate asks the owner itself; agents never write `/승인`.
 - Never wait for approval and never stop for ambiguity: choose the reversible option, record it under `## 가정`, and put owner questions under `## 결정 대기`.
 - Never perform irreversible external actions in a run: real email sends, `python -m src.main` without `--dry-run`, Worker/D1/Apps Script deploys, `scripts/check_subscription_api.py` against production, data deletion, force-push. Build the code and docs, then list the action under `## 결정 대기`.
 - Never narrow automation because older text says so; propose it under the PR's `## 자동화 영향`.
 
 ## Hard boundaries
 
-Changes to this section, and PRs touching the protected paths in `.github/merge-gate.json` (delivery, subscription, seen-state, `config.yaml`, deploy code), are merged only by the owner.
+Changes to this section, `state/**`, and the `subscription` block of `config.yaml` need the owner's `/승인`. The run itself (`src/main.py`, `src/config.py`), delivery, subscription, seen-state, backlog, carry-over, and list-boundary code (`src/scrapers/base.py`), the state push and backfill scripts, the rest of `config.yaml`, and deploy code are guarded: a guarded change needs a finished review by Codex or `ai-review` and never passes on a timeout, and changing or switching off one of their safety tests is an owner change (`.github/merge-gate.json`).
 
 - Never email historical backlog or backfill past `seen` items; the first run for a source is baseline only.
 - With subscription enabled, any subscription failure sends nothing and never falls back to all of `MAIL_TO`.

@@ -1,17 +1,10 @@
 {
+  "owner": "zetatech-a",
   "allowed_authors": [
     "zetatech-a"
   ],
   "protected_paths": [
-    "src/notifier.py",
-    "src/subscription.py",
-    "src/state.py",
-    "state/**",
-    "config.yaml",
-    "cloudflare-subscription/**",
-    "google-apps-script/**",
-    "scripts/check_subscription_api.py",
-    ".env.example"
+    "state/**"
   ],
   "protected_sections": {
     "AGENTS.md": [
@@ -20,10 +13,54 @@
     ],
     ".claude/skills/issue-to-pr/SKILL.md": [
       "Never"
+    ],
+    "config.yaml": [
+      "subscription"
     ]
   },
+  "guarded_paths": [
+    "src/notifier.py",
+    "src/subscription.py",
+    "src/state.py",
+    "src/main.py",
+    "src/config.py",
+    "src/backlog_guard.py",
+    "src/carry_over.py",
+    "src/scrapers/base.py",
+    "scripts/push_state.py",
+    "scripts/backfill_unsee.py",
+    "config.yaml",
+    "cloudflare-subscription/**",
+    "google-apps-script/**",
+    "scripts/check_subscription_api.py",
+    ".env.example"
+  ],
+  "safety_tests": [
+    "tests/conftest.py",
+    "tests/test_notifier_tls.py",
+    "tests/test_subscription*.py",
+    "tests/test_state.py",
+    "tests/test_push_state.py",
+    "tests/test_carry_over.py",
+    "tests/test_backlog_guard.py",
+    "tests/test_list_boundary_pinned.py",
+    "tests/test_backfill_unsee.py"
+  ],
   "required_reviewers": [
     "chatgpt-codex-connector[bot]"
   ],
-  "review_timeout_hours": 24
+  "review_timeout_hours": 6,
+  "operating_workflows": [
+    "monitor.yml"
+  ],
+  "operating_minutes": [
+    6,
+    7,
+    21,
+    22,
+    36,
+    37,
+    51,
+    52
+  ]
 }

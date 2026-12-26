@@ -1,0 +1,50 @@
+name: gate-merge
+
+# 룰셋이 없는 저장소의 자동 병합: merge-gate와 ci가 현재 head에서 모두 성공한 PR을 병합한다.
+# 원본: zetatech-development-hq standards/github/workflows/gate-merge.yml
+# 결정: zetatech-development-hq decisions/2026-12-26-automation-v4-unattended-merge.md
+#
+# 쓰는 곳: 운영 워크플로가 main에 직접 push해 룰셋(GitHub 자동 병합)을 켤 수 없는 저장소
+# (LAW_RADER_KR, finance-news-monitor). 룰셋이 있는 저장소에는 두지 않는다.
+# 운영 워크플로(.github/merge-gate.json의 operating_workflows)가 돌거나 곧 시작할 시각에는 병합하지 않는다.
+# 끄기: Actions 화면에서 이 워크플로를 Disable. 그러면 이 저장소에는 아무도 자동으로 병합하지 않는다(대기열도 하지 않는다).
+# 워크플로 파일을 바꾸는 PR은 이 토큰으로 병합할 수 없어 대기열이 병합한다.
+#
+# 언제: merge-gate-rerun이 통과한 PR을 보고 부를 때, merge-gate나 ci가 PR에서 성공한 직후, 매시 47분.
+
+on:
+  workflow_run:
+    workflows: [merge-gate, ci]
+    types: [completed]
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: gate-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 .github/merge-gate/gate_ops.py merge --repo "$REPO"

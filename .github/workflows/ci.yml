@@ -2,6 +2,8 @@ name: ci
 
 # 룰셋 필수 검사 `test`. 모든 PR과 main push에서 전체 테스트를 돌린다 (네트워크 없음).
 on:
+  # gate-merge는 GITHUB_TOKEN으로 병합해 push 실행이 생기지 않는다. 병합 뒤 main 검사는 이걸로 부른다.
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -25,3 +27,14 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
+      # 구독 코드(Worker, Apps Script)의 테스트. 배포는 하지 않는다.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare-subscription/package-lock.json
+      - run: npm ci && npm run check && npm test
+        working-directory: cloudflare-subscription
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - run: node --test google-apps-script/test/*.test.mjs
