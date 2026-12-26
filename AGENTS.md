@@ -19,9 +19,9 @@ Owner instruction, 2026-12-22. It comes right after the safety and legal boundar
 ```bash
 pip install -r requirements.txt pytest
 python -m pytest -q
+python -m src.ledger month                            # this month's sent/skipped posts per source, from state/ledger/ (read-only)
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
-python -m src.ledger month                            # this month's sent/skipped posts per source, from state/ledger/ (read-only)
 python -m src.weekly --out weekly.html                # last 7 days by sector, one HTML page: lists only, no email, no state, no AI
 ```
 
