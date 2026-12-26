@@ -622,6 +622,15 @@ def test_send_digest_puts_link_from_cfg_and_logs_count_only(fake_smtp, caplog):
     _assert_verified_tls(fake_smtp.tls_contexts)
 
 
+def test_recipient_addresses_are_only_in_the_envelope(fake_smtp):
+    """수신자 주소는 봉투(to_addrs)로만 간다 — 메일 안에 있으면 수신자끼리 서로의 주소를 보게 된다."""
+    send_digest(_email(recipients=("a@example.com", "b@example.com")), _news())
+    msg, to = fake_smtp.sent[0]
+    assert to == ["a@example.com", "b@example.com"]
+    whole = "\n".join(f"{name}: {value}" for name, value in msg.items()) + _bodies(msg)
+    assert "a@example.com" not in whole and "b@example.com" not in whole
+
+
 def test_send_digest_without_url_has_no_link(fake_smtp):
     send_digest(_email(preferences_url=""), _news())
     body = _bodies(fake_smtp.sent[0][0])

@@ -1,12 +1,13 @@
 name: merge-gate
 
-# 에이전트 PR 게이트 병합 판정 (룰셋 필수 검사, v3 자율 우선). 원본: zetatech-development-hq standards/github/workflows/merge-gate.yml
-# 결정: zetatech-development-hq decisions/2026-12-08-automation-v3-autonomy-first.md
+# 에이전트 PR 게이트 병합 판정 (룰셋 필수 검사, v4 무인 병합). 원본: zetatech-development-hq standards/github/workflows/merge-gate.yml
+# 결정: zetatech-development-hq decisions/2026-12-26-automation-v4-unattended-merge.md
 # 절차: zetatech-development-hq playbooks/runbooks/plan-queue.md
 #
 # 보안: pull_request_target이라 워크플로·스크립트·설정은 기준 브랜치(main)의 것을 쓴다.
-# PR 쪽 코드는 실행하지 않고 git으로 diff와 파일 내용만 읽는다. 쓰기 권한·비밀값 없음.
-# 이 파일과 .github/merge-gate/, .github/merge-gate.json은 보호 경로다(게이트가 스스로를 고치지 못함).
+# PR 쪽 코드는 실행하지 않고 git으로 diff와 파일 내용만 읽는다. 비밀값 없음. 판정하는 job은 쓰기 권한이 없고,
+# 쓰기 권한이 있는 job(notify-owner)은 체크아웃하지 않고 판정 스크립트가 만든 한 줄만 코멘트로 남긴다.
+# 이 파일과 .github/merge-gate/, .github/merge-gate.json은 언제나 소유자 몫이다(게이트가 스스로를 고치지 못함).
 
 on:
   pull_request_target:
@@ -28,6 +29,8 @@ jobs:
       pull-requests: read
       issues: read
       checks: read
+    outputs:
+      notice: ${{ steps.report.outputs.notice }}
     steps:
       - name: 기준 브랜치 체크아웃 (스크립트·설정·계획은 여기서 읽음)
         uses: actions/checkout@v4
@@ -55,61 +58,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
-        run: |
-          python3 - "$REPO" "$PR_NUMBER" <<'PY'
-          import json, subprocess, sys
-          repo, num = sys.argv[1], sys.argv[2]
-
-          def api(path):
-              out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True)
-              return json.loads(out.stdout)
-
-          def all_pages(path):
-              items, page = [], 1
-              while True:
-                  batch = api(f"{path}?per_page=100&page={page}")
-                  items.extend(batch)
-                  if len(batch) < 100:
-                      return items
-                  page += 1
-
-          pr = api(f"repos/{repo}/pulls/{num}")
-          sha = pr["head"]["sha"]
-          # 리뷰 대기 시간의 기준: 이 head에 대한 merge-gate 첫 실행 시각 (서버 시각, 커밋 날짜는 쓰지 않음)
-          runs = api(f"repos/{repo}/commits/{sha}/check-runs?check_name=merge-gate&filter=all&per_page=100")
-          starts = sorted(r["started_at"] for r in runs.get("check_runs", []) if r.get("started_at"))
-          reviews = all_pages(f"repos/{repo}/pulls/{num}/reviews")
-          comments = all_pages(f"repos/{repo}/issues/{num}/comments")
-          facts = {
-              "repository": repo,
-              "pr": {
-                  "number": pr["number"],
-                  "body": pr.get("body") or "",
-                  "draft": pr.get("draft"),
-                  "head_sha": sha,
-                  "labels": [l["name"] for l in pr.get("labels") or []],
-                  "head_first_seen_at": starts[0] if starts else None,
-                  "author": pr["user"]["login"],
-                  "head_repo": (pr["head"].get("repo") or {}).get("full_name"),
-              },
-              "reviews": [
-                  {"user": r["user"]["login"], "state": r.get("state"),
-                   "commit_id": r.get("commit_id"), "submitted_at": r.get("submitted_at"),
-                   "body": r.get("body") or ""}
-                  for r in reviews
-              ],
-              "issue_comments": [
-                  {"user": c["user"]["login"], "updated_at": c.get("updated_at"),
-                   "body": c.get("body") or ""}
-                  for c in comments
-              ],
-          }
-          json.dump(facts, open("facts.json", "w", encoding="utf-8"))
-          PY
+        run: python3 .github/merge-gate/gate_ops.py facts --repo "$REPO" --pr "$PR_NUMBER" > facts.json
 
       - name: 판정
-        run: >-
-          python3 .github/merge-gate/merge_gate.py
-          --base "origin/${{ github.event.pull_request.base.ref }}"
-          --head refs/remotes/pr/head
-          --facts facts.json
+        env:
+          BASE: origin/${{ github.event.pull_request.base.ref }}
+        run: |
+          set -o pipefail
+          python3 .github/merge-gate/merge_gate.py --base "$BASE" --head refs/remotes/pr/head \
+            --facts facts.json | tee verdict.json
+
+      - name: 요약 (막혔으면 무엇을 하면 풀리는지)
+        id: report
+        if: always() && hashFiles('verdict.json') != ''
+        run: |
+          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, os
+          v = json.load(open("verdict.json", encoding="utf-8"))
+          print(f"**{v['decision']}** · 등급 {v.get('tier', '-')} · 다음: {v.get('next', v.get('error'))}\n")
+          for c in v.get("failed", []):
+              print(f"- `{c['id']}` {c['detail']}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print(f"notice={v.get('notice', '')}", file=out)
+          PY
+
+  # 소유자만 풀 수 있게 된 PR을 커밋마다 한 번 알린다. 에이전트가 쓴 코멘트는 소유자 계정의 글이라 알림이 가지 않는다.
+  notify-owner:
+    needs: merge-gate
+    if: ${{ !cancelled() && needs.merge-gate.outputs.notice != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          NOTICE: ${{ needs.merge-gate.outputs.notice }}
+        run: gh api "repos/$REPO/issues/$PR_NUMBER/comments" --raw-field body="$NOTICE" --jq .html_url

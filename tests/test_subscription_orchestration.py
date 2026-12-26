@@ -356,6 +356,16 @@ def test_api_failure_keeps_only_first_baseline_written_before_the_check(tmp_path
     assert st.pending_detail(ASSEMBLY_SOURCE_KEY) == {}
 
 
+def test_first_run_of_a_source_mails_nothing_from_it(tmp_path, monkeypatch):
+    """처음 보는 소스의 글은 기준선으로만 기록한다 — 그 기관을 고른 구독자에게도 과거 글을 보내지 않는다."""
+    pipc = "pipc_notice"
+    news = {**MIXED_NEWS, pipc: [_post(pipc, "p1", "개인정보위 · 공지"), _post(pipc, "p2", "개인정보위 · 공지")]}
+    ctx = _run(tmp_path, monkeypatch, news=news, argv_extra=["--only", f"{ONLY},{pipc}"])
+    assert ctx.rc == 0 and ctx.sends                # 다른 소스의 신규는 평소대로 나간다
+    assert all(pipc not in sent and pipc not in updates for _, sent, updates in ctx.sends)
+    assert ctx.state.is_baselined(pipc) and ctx.state.seen_ids(pipc) == {"p1", "p2"}
+
+
 def test_missing_subscription_settings_fail_closed(tmp_path, monkeypatch):
     ctx = _run(tmp_path, monkeypatch, news=MIXED_NEWS, env={"SUBSCRIPTION_API_TOKEN": None})
     assert ctx.rc == 1
