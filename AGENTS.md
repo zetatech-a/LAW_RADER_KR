@@ -21,6 +21,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
+python -m src.ledger month                            # this month's sent/skipped posts per source, from state/ledger/ (read-only)
 python -m src.weekly --out weekly.html                # last 7 days by sector, one HTML page: lists only, no email, no state, no AI
 ```
 
@@ -37,6 +38,7 @@ python -m src.weekly --out weekly.html                # last 7 days by sector, o
 - Assembly bills over the per-run cap (`max_new_per_run`) are carried over to the next run (`deferred_new`), never marked `seen` unsent. Carried bills are not `seen`; commit them like `seen` (only after email succeeds). Keep the backlog guard: over `carry_over_anomaly_threshold` new bills, or a proposal date older than `carry_over_max_age_days`, keeps the old drop behavior and must surface as `::error`.
 - Keep `llm.assembly_batch.max_bills` at least the assembly `max_new_per_run`, or bills inside the cap go out without an AI summary.
 - `state/seen.json` is written atomically and committed by the workflow. Never hand-edit it; the only exception is the scripted backfill above.
+- The sent ledger (`state/ledger/<YYYY-MM>.jsonl`, `src/ledger.py`) is written only after `state.save()` and is never used to decide what is new. Its failure never changes the email, `seen`, or the exit code. Sent lines carry no title or link; no line carries recipients, subscriber identifiers, counts of people, or bodies.
 - Respect `enabled: false` and `--only`: never contact a source the operator excluded, including the background re-fetch queue. Skip the re-fetch queue when SMTP is unavailable.
 
 ### Assembly bill details (`ProposalContentStatus`)

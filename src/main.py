@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import ledger
 from .backlog_guard import GuardSettings
 from .backlog_guard import describe_reasons as describe_guard_reasons
 from .backlog_guard import screen as screen_backlog
@@ -241,6 +242,8 @@ def run(argv=None) -> int:
     # 기록하면, 뒤 소스의 기준선 즉시저장이 이 ID들까지 디스크에 써버려 메일 실패 시
     # 재발송 없이 영구 누락된다.
     pending_seen: list[tuple[str, list[str]]] = []
+    # 발송 없이 seen 처리할 글과 이유. 발송 장부(src/ledger.py)에만 쓴다.
+    skipped_posts: list[tuple[Post, str]] = []
     errors: list[str] = []
     selected = 0   # 실행 대상(활성+선택) 소스 수
     succeeded = 0  # 목록 수집에 성공한 소스 수
@@ -362,6 +365,7 @@ def run(argv=None) -> int:
             carry.found_new = len(new_posts)
             carry.anomaly = plan.anomaly
             carry.dropped = len(plan.dropped)
+            skipped_posts.extend((p, ledger.REASON_ASSEMBLY) for p in plan.dropped)
             carry.carried_out_cap = len(plan.deferred)
             carried_ids = {p.post_id for p in carried_posts}
             for p in plan.deferred:
@@ -427,6 +431,7 @@ def run(argv=None) -> int:
                             reason=describe_guard_reasons(guard.reasons),
                         )
                     )
+                skipped_posts.extend((p, ledger.REASON_BACKLOG) for p in guard.dropped)
                 new_posts = guard.kept
             if len(new_posts) > cap:
                 log.warning(
@@ -442,6 +447,7 @@ def run(argv=None) -> int:
                         count=len(new_posts) - cap, found=len(new_posts), cap=cap,
                     )
                 )
+                skipped_posts.extend((p, ledger.REASON_CAP) for p in new_posts[cap:])
                 new_posts = new_posts[:cap]
             if not new_posts:
                 # 전부 보호장치로 걸렀다. 보낼 글은 없지만 버린 글은 seen 으로 확정한다.
@@ -799,12 +805,37 @@ def run(argv=None) -> int:
     # 실제로 참조하는 원격 state 는 워크플로가 커밋·push 에 성공해야 갱신된다.
     # (2026-08-26 장애에서 이 로그가 '원격까지 저장됐다'로 읽혀 원인 판단을 늦췄다.)
     log.info("state 로컬 저장 완료")
+    _write_ledger(Path(args.state), posts_by_source, skipped_posts, recipient_groups)
 
     if errors:
         log.warning("일부 소스 오류: %s", "; ".join(errors))
     # 상세 재조회·업데이트 발송이 성공했더라도 목록 전면 장애는 그대로 실패로 보고한다
     # (Actions 를 초록불로 만들어 list 쪽 장애를 숨기지 않는다).
     return 1 if collection_failed_globally else 0
+
+
+def _write_ledger(state_path: Path, posts_by_source, skipped, groups) -> None:
+    """보낸 글과 넘긴 글을 발송 장부에 남긴다. 어떤 실패도 메일·seen·종료 코드를 바꾸지 않는다."""
+    sent = [p for posts in posts_by_source.values() for p in posts]
+    folder = ledger.ledger_dir(state_path)
+    try:
+        received = None  # 구독 기능이 꺼져 있거나 전체 수신 그룹이 있으면 모든 소스
+        if groups is not None and all(g.sources is not None for g in groups):
+            received = frozenset().union(*(g.sources for g in groups))
+        ledger.append(
+            folder, sent, skipped, received, run_id=os.environ.get("GITHUB_RUN_ID", "")
+        )
+    except Exception as e:  # noqa: BLE001
+        count = len(sent) + len(skipped)
+        log.warning("발송 장부 기록 실패: %s", type(e).__name__)
+        if not count:
+            return
+        print(f"::error title=발송 장부 기록 실패::글 {count}건을 장부에 남기지 못했습니다"
+              "(메일과 seen 은 정상)", flush=True)
+        try:
+            ledger.mark_gap(folder, count)
+        except Exception as e2:  # noqa: BLE001
+            log.warning("발송 장부 빠짐 표시 실패: %s", type(e2).__name__)
 
 
 def _sync_subscribers_quietly(cfg) -> None:

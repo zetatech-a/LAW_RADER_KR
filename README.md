@@ -182,6 +182,20 @@ Note: RADER is an intentional acronym, not a misspelling of RADAR.
 
 - **2026-12-09:** 상한 초과로 누락된 2026-12-08 접수 의안 50건(`backfill/2026-12-09-assembly_bill.txt`). 2026-10-30(13건)·2026-11-23(3건) 누락분은 소유자 결정으로 보충하지 않습니다.
 
+### 발송 장부 (빠진 글 세기)
+
+```bash
+python -m src.ledger month            # 이번 달(KST)
+python -m src.ledger month 2026-12
+```
+
+실행할 때마다 메일과 `state/seen.json` 이 확정된 뒤, 보낸 글과 보내지 않고 넘긴 글을 `state/ledger/<YYYY-MM>.jsonl` 에 한 줄씩 남깁니다(`src/ledger.py`, state 와 함께 자동 커밋). 명령은 소스별로 보낸 수, 넘긴 수와 이유(상한 초과·과거분 보호·의안 보호), 받는 사람이 없던 수를 냅니다. 네트워크와 메일을 쓰지 않습니다.
+
+- 저장소가 공개이므로 **보낸 글은 소스·식별자·게시일·업권만** 남깁니다. 제목·링크는 보충 발송을 정하는 데 필요한 '넘긴 글'에만 있습니다. 받는 사람·구독자 식별자·인원수·본문은 어디에도 없습니다.
+- 넘긴 글을 위 보충 발송으로 다시 보내면 "나중에 보충 발송됨"으로 셉니다.
+- 장부는 신규 판별에 쓰지 않습니다. 장부를 쓰지 못해도 메일과 `seen` 은 그대로이고, `::error title=발송 장부 기록 실패` 와 그날의 "불완전" 표시가 남습니다.
+- 장부를 시작하기 전의 달은 "기록 없음"이며 [월별 누락 기록](docs/operations/missed-posts-monthly.md)을 봅니다.
+
 ## 동작 방식
 
 1. **Cloudflare Cron Trigger**가 월~금 09:07–18:07 (KST), 15분 간격으로 GitHub `workflow_dispatch` API에 예약 실행을 요청합니다.
@@ -819,6 +833,7 @@ src/
   assembly_summary.py       # 계류의안 배치 3줄 요약(최대 25건/요청, BILL_ID 로 매핑,
                             #   배치별 공정 시간배분 + 호출 텔레메트리)
   backlog_guard.py          # 의안 외 소스 과거분 보호장치(이상 신호 시 최근 게시일만 발송)
+  ledger.py                 # 발송 장부: 보낸 글·넘긴 글 기록과 월별 집계(신규 판별에는 쓰지 않음)
   weekly.py  sectors.py     # 한 주 글을 업권별로 묶은 HTML / 제목에서 업권 읽기(메일·state 없음)
   snippet.py                # 요약 실패 시 쓰는 원문 발췌 정제(제목 중복·상용구 제거)
                             #   + 의안 전용 다구간 발췌(build_assembly_fallback_lines)
@@ -831,6 +846,7 @@ src/
     better_fsc.py assembly.py  # 회신사례(JSON 목록 + 상세 수집) / 계류의안(Open API + 제안이유 수집)
     pipc.py                 # 개인정보위 공지사항·보도자료(상세 URL 계약 기반 목록 파싱)
 state/seen.json             # 이미 본 글 ID (자동 커밋)
+state/ledger/<YYYY-MM>.jsonl # 발송 장부(자동 커밋, 보낸 글은 제목·링크 없음)
 state/source_health.json    # 목록 수집이 연속 실패 중인 소스의 횟수(자동 커밋, 첫 실패 때 생김)
 backfill/                   # 누락분 보충 발송 대상 id 목록(소유자 승인분, 근거 주석 포함)
 scripts/
