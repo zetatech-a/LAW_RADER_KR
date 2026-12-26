@@ -21,7 +21,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
-python -m src.weekly --out weekly.html                # last 7 days by sector, one HTML page: lists only, no email, no state, no AI
+python -m src.weekly --out weekly.html                # last 7 days by sector + open comment deadlines, one HTML page: lists and notice pages (max 30 per source), no email, no state, no AI
 ```
 
 - Never run `python -m src.main` **without** `--dry-run` in a dev or agent session: it sends real email and mutates `state/seen.json`.

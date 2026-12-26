@@ -183,7 +183,7 @@ def test_the_command_writes_a_page_and_fails_when_too_few_sources_answer(tmp_pat
     code, html = _run(tmp_path, saved)
     assert code == 0
     heads = re.findall(r"<h2>(.*?)</h2>", html)
-    assert heads[:4] == ["대부 1건", "은행 1건", "저축은행 1건", "상호금융 1건"]
+    assert heads[:5] == ["의견 제출 마감 4건", "대부 1건", "은행 1건", "저축은행 1건", "상호금융 1건"]
     assert "업권을 읽지 못한 글 1건" in heads and "날짜를 읽지 못한 글 1건" in heads
     assert "국민건강보험법" not in html and "업권을 읽지 못한 계류의안 1건" in html
     assert "지난달 보도자료" not in html
@@ -193,10 +193,10 @@ def test_the_command_writes_a_page_and_fails_when_too_few_sources_answer(tmp_pat
     assert code == 1 and "목록을 받은 소스 7/" in html
 
 
-def test_no_mail_no_state_no_ai_and_no_detail_requests():
+def test_no_mail_no_state_no_ai_and_no_attachments():
     tree = ast.parse((ROOT / "src/weekly.py").read_text(encoding="utf-8"))
     used = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
-    assert used == {"backlog_guard", "config", "fetcher", "models", "scrapers", "sectors"}
+    assert used == {"backlog_guard", "config", "deadlines", "fetcher", "models", "scrapers", "sectors"}
     called = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not called & {"enrich", "download", "collect"}
 
