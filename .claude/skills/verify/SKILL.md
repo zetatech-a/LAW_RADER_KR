@@ -35,7 +35,31 @@ grep -o '<h2>[^<]*' "$D/weekly.html"
 
 Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Without `--posts` it reads the real sites: leave that to a workflow.
 
-## Checks on both
+## The sent ledger
+
+Reaches: `src/ledger.py` files and the monthly count. Uses made-up posts in a temporary folder.
+
+```bash
+D=$(mktemp -d)
+python - "$D" <<'EOF'
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from src import ledger
+from src.models import Post
+def post(i): return Post("fss_press", "보도자료", f"P{i}", f"저축은행 점검 {i}", f"https://example.com/{i}", "2026-12-10")
+day = datetime(2026, 12, 11, tzinfo=timezone.utc)
+folder = ledger.ledger_dir(Path(sys.argv[1]) / "seen.json")
+ledger.append(folder, [post(1), post(2)], [(post(3), ledger.REASON_CAP), (post(4), ledger.REASON_CAP)], now=day)
+ledger.append(folder, [post(3)], [], now=day)   # sent later by a backfill
+EOF
+python -m src.ledger month 2026-12 --state "$D/seen.json"
+head -1 "$D/ledger/2026-12.jsonl"
+```
+
+Good: `보냄 3 · 넘김 2`, `나중에 보충 발송됨 1`, `보충 발송 안 됨 1`, and the first line has no title or link.
+
+## Checks on all
 
 - **See it fail once.** Point `--source fss_rule_amendment` at the `seqno_280.html` file: the exit code is no longer 0, because the four sections do not match.
 - Email layout changes: open the `.html` file in the browser tool and look at it.
