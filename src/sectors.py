@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .models import Post
+
 # 뒤에 오는 낱말 앞에 이것이 붙으면 그 업권이 아니다.
 _NOT_BANK = ("저축", "한국", "혈액", "종자", "토지", "농지", "골수", "제대혈", "정자", "난자",
              "유전자", "유래물", "자원", "조직", "학점", "식품", "시간", "데이터")
@@ -43,8 +45,17 @@ _COMPILED = tuple((name, re.compile(pattern)) for name, pattern in _RULES)
 
 SECTORS: tuple[str, ...] = tuple(name for name, _ in _RULES)
 
+# 상시 붙이는 업권: 제목에 업권 낱말이 없어도 소관이 정해진 소스.
+_SOURCE_SECTORS = {"pipc_notice": ("개인정보",), "pipc_press": ("개인정보",)}
+
 
 def classify(title: str) -> tuple[str, ...]:
     """제목에 나온 업권을 SECTORS 순서로 돌려준다. 한 글이 여러 업권일 수 있다."""
     text = " ".join((title or "").split())
     return tuple(name for name, pattern in _COMPILED if pattern.search(text))
+
+
+def sectors_of(post: Post) -> tuple[str, ...]:
+    """글의 업권: 제목에서 읽은 것과 소스에 정해진 것을 합쳐 SECTORS 순서로."""
+    found = {*classify(post.title), *_SOURCE_SECTORS.get(post.source_key, ())}
+    return tuple(s for s in SECTORS if s in found)

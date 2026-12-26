@@ -628,7 +628,8 @@ def test_text_part_carries_the_same_original_content():
     p, _, text = _render(LIVE_280_EXPECTED)
     lines = text.splitlines()
     start = lines.index(f"  - {p.title}  {p.date}")
-    assert lines[start + 1:start + 11] == [
+    assert lines[start + 1:start + 12] == [
+        "    업권(제목 기준): 온라인투자연계금융",
         f"    • {PURPOSE}",
         "      - 동 행정지도의 존속기한이 만료('26.12.31.)됨에 따라 이를 1년간 추가 연장"
         "('27.1.1.~'27.12.31.)",

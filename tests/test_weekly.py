@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src import weekly
+from src import sectors, weekly
 from src.config import SourceConfig, load_config
 from src.models import Post
 from src.sectors import SECTORS, classify
@@ -203,4 +203,4 @@ def test_no_mail_no_state_no_ai_and_no_attachments():
 
 def test_every_enabled_source_builds_and_decision_sources_exist():
     keys = {s.key for s in load_config(ROOT / "config.yaml").sources}
-    assert set(weekly.DECISION_DAYS) <= keys and set(weekly._SOURCE_SECTORS) <= keys
+    assert set(weekly.DECISION_DAYS) <= keys and set(sectors._SOURCE_SECTORS) <= keys

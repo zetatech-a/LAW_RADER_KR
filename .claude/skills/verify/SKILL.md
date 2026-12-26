@@ -21,7 +21,7 @@ head -40 "$D"/*.txt
 git status --short state/   # must print nothing
 ```
 
-Good: both runs end with `결과: 4개 항목 모두 추출` and `exit=0`, and the text files read like the email a subscriber gets.
+Good: both runs end with `결과: 4개 항목 모두 추출` and `exit=0`, each post has an `업권(제목 기준): …` line under its title when the title names a sector, and the text files read like the email a subscriber gets.
 
 ## A week of posts by sector
 

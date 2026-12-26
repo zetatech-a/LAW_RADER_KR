@@ -583,7 +583,8 @@ def test_text_part_carries_the_same_original_content():
     p, _, text = _render(INLINE_EXPECTED)
     lines = text.splitlines()
     start = lines.index(f"  - {p.title}  {p.date}")
-    assert lines[start + 1:start + 17] == [
+    assert lines[start + 1:start + 18] == [
+        "    업권(제목 기준): 보험",
         f"    • {PURPOSE}",
         "      보험회사의 건전성 제고를 위해 게리가정 보고서를 신설하고 K-ICS 지급여력비율 제도 등을 정비",
         f"    • {CONTENT}",
