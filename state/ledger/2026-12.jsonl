@@ -1,3 +1,4 @@
 {"at": "2026-12-28T00:09:07Z", "run": "52192527131", "source": "fss_press", "id": "nttId:250649", "date": "2026-12-27", "sectors": ["보험"], "result": "sent"}
 {"at": "2026-12-28T01:23:14Z", "run": "52201712750", "source": "fsc_press", "id": "path:88469", "date": "2026-12-28", "sectors": [], "result": "sent"}
 {"at": "2026-12-28T02:08:38Z", "run": "52207072941", "source": "pipc_press", "id": "nttId:12762", "date": "2026-12-28", "sectors": ["개인정보"], "result": "sent"}
+{"at": "2026-12-28T03:08:15Z", "run": "52214426104", "source": "fss_press", "id": "nttId:250654", "date": "2026-12-28", "sectors": [], "result": "sent"}
