@@ -9,6 +9,7 @@ import pytest
 
 from src import sectors, weekly
 from src.config import SourceConfig, load_config
+from src.deadlines import Deadline
 from src.models import Post
 from src.sectors import SECTORS, classify
 
@@ -170,11 +171,56 @@ def test_outside_text_is_escaped_and_only_web_links_are_links():
     assert "&lt;script&gt;은행" in html
 
 
-def _run(tmp_path, saved):
+def test_chosen_sectors_keep_their_posts_and_every_post_without_a_sector():
+    def post(n, title, ago=1, key="fsc_press"):
+        return Post(key, "소스", str(n), title, f"https://example.org/{n}", day(ago) if ago is not None else "")
+
+    old_bank, past_bank = post(6, "은행업감독규정 예고", 30), post(7, "은행법 시행령 예고", 50)
+    lending = post(8, "대부업법 시행령 예고", 30)
+    week = weekly.SourceWeek(
+        "fsc_legislation", "예고", True,
+        posts=[post(1, "대부업 점검"), post(2, "은행 점검"), post(3, "설명회 개최"), post(4, "대부업·보험 점검")],
+        undated=[post(5, "보험 소식", None), post(9, "채용 안내", None)],
+        deadlines=[Deadline(old_bank, TODAY), Deadline(past_bank, TODAY - timedelta(days=1)), Deadline(lending, TODAY)])
+    html = weekly.render([week], TODAY, ("대부",))
+    for title in ("대부업 점검", "설명회 개최", "대부업·보험 점검", "채용 안내", "대부업법 시행령 예고"):
+        assert title in html
+    for title in ("은행 점검", "보험 소식", "은행업감독규정 예고", "은행법 시행령 예고", "<h2>보험"):
+        assert title not in html
+    # 은행 점검·보험 소식·아직 남은 은행업감독규정 예고. 마감이 지난 예고는 원래 나오지 않아 세지 않는다.
+    assert "고른 업권: <b>대부</b>. 다른 업권의 글 3건은 뺐고" in html
+    assert "고른 업권" not in weekly.render([week], TODAY)
+
+
+def test_a_source_with_a_fixed_sector_is_judged_like_the_mail_card():
+    week = weekly.SourceWeek("pipc_press", "개인정보위", True, posts=[
+        Post("pipc_press", "개인정보위", "1", "위원회 회의 결과", "https://example.org/1", day(1))])
+    assert "위원회 회의 결과" in weekly.render([week], TODAY, ("개인정보",))
+    assert "위원회 회의 결과" not in weekly.render([week], TODAY, ("은행",))
+
+
+def test_an_unknown_sector_stops_and_names_the_known_ones(tmp_path, capsys):
+    out = tmp_path / "weekly.html"
+    for value in ("대부,코인", " , "):
+        with pytest.raises(SystemExit) as stop:
+            weekly.main(["--posts", str(SAVED), "--out", str(out), "--sectors", value])
+        assert stop.value.code == 2 and "저축은행, 상호금융" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_the_command_takes_sectors_in_any_order(tmp_path):
+    saved = json.loads(SAVED.read_text(encoding="utf-8"))
+    code, html = _run(tmp_path, saved, "--sectors", "저축은행, 대부")
+    assert code == 0
+    assert "고른 업권: <b>대부, 저축은행</b>" in html
+    assert re.findall(r"<h2>(.*?)</h2>", html)[:3] == ["의견 제출 마감 1건", "대부 1건", "저축은행 1건"]
+
+
+def _run(tmp_path, saved, *options):
     posts, out = tmp_path / "posts.json", tmp_path / "weekly.html"
     posts.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
     code = weekly.main(["--config", str(ROOT / "config.yaml"), "--posts", str(posts), "--out", str(out),
-                        "--today", TODAY.isoformat()])
+                        "--today", TODAY.isoformat(), *options])
     return code, out.read_text(encoding="utf-8")
 
 

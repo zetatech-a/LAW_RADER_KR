@@ -13,6 +13,7 @@ import pytest
 
 from src import ledger
 from src.models import ASSEMBLY_SOURCE_KEY, Post
+from src.sectors import sectors_of
 from src.state import State
 from tests import test_subscription_orchestration as subs
 from tests.test_phase2_orchestration import PRESS_KEY, _bill, _run, _seed_state
@@ -138,7 +139,7 @@ def test_one_subscriber_of_everything_makes_every_post_sent(tmp_path, monkeypatc
 
 
 @pytest.mark.usefixtures("legacy_delivery")
-@pytest.mark.parametrize("broken", ["classify", "_read_all"])
+@pytest.mark.parametrize("broken", ["sectors_of", "_read_all"])
 def test_ledger_failure_keeps_mail_and_seen_and_is_shown_later(tmp_path, monkeypatch, capsys, broken):
     path = _seed_state(tmp_path, seen=["seed"])
 
@@ -223,3 +224,11 @@ def test_git_keeps_lf_for_the_ledger_on_every_runner():
     out = subprocess.run(["git", "check-attr", "eol", "state/ledger/2026-12.jsonl"], cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout
     assert out.strip().endswith("eol: lf")
+
+
+def test_the_ledger_and_the_mail_card_read_the_same_sectors(tmp_path):
+    posts = [Post("pipc_press", "개인정보위", "1", "위원회 회의 결과", "https://example.org/1", "2026-12-10"),
+             Post("pipc_press", "개인정보위", "2", "은행 앱 점검", "https://example.org/2", "2026-12-10")]
+    ledger.append(ledger.ledger_dir(tmp_path / "seen.json"), posts, [])
+    assert [r["sectors"] for r in _rows(tmp_path / "seen.json")] == [list(sectors_of(p)) for p in posts] == [
+        ["개인정보"], ["은행", "개인정보"]]

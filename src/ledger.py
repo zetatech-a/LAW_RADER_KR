@@ -26,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .models import Post
-from .sectors import classify
+from .sectors import sectors_of
 
 KST = timezone(timedelta(hours=9))
 
@@ -108,7 +108,7 @@ def append(
     def line(post: Post, result: str, **extra: str) -> dict:
         return {
             **base, "source": post.source_key, "id": post.post_id, "date": post.date.strip()[:20],
-            "sectors": list(classify(post.title)), "result": result, **extra,
+            "sectors": list(sectors_of(post)), "result": result, **extra,
         }
 
     rows = [
