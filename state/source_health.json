@@ -1,1 +1,26 @@
-{}
+{
+  "fsc_press": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  },
+  "fsc_legislation": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  },
+  "better_reply": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  },
+  "pipc_notice": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  },
+  "pipc_press": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  },
+  "assembly_bill": {
+    "failures": 1,
+    "since": "2026-12-28T07:09:29Z"
+  }
+}
