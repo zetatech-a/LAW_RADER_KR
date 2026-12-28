@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from src.models import Post
 from src import ledger
 from src.models import ASSEMBLY_SOURCE_KEY, Post
 from src.sectors import sectors_of
