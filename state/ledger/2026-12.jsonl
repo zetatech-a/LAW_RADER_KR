@@ -8,3 +8,4 @@
 {"at": "2026-12-28T06:08:42Z", "run": "52236802103", "source": "fss_press", "id": "nttId:250680", "date": "2026-12-28", "sectors": [], "result": "sent"}
 {"at": "2026-12-28T06:23:37Z", "run": "52238792413", "source": "fsc_press", "id": "path:88474", "date": "2026-12-28", "sectors": [], "result": "sent"}
 {"at": "2026-12-28T06:38:38Z", "run": "52240871890", "source": "fsc_press", "id": "path:88475", "date": "2026-12-28", "sectors": ["가상자산"], "result": "sent"}
+{"at": "2026-12-28T08:38:28Z", "run": "52258203780", "source": "pipc_notice", "id": "nttId:12767", "date": "2026-12-28", "sectors": ["개인정보"], "result": "sent"}
