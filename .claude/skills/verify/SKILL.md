@@ -33,7 +33,7 @@ python -m src.weekly --posts tests/fixtures/synthetic/weekly_posts.json --today 
 grep -o '<h2>[^<]*' "$D/weekly.html"
 ```
 
-Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Without `--posts` it reads the real sites: leave that to a workflow.
+Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Add `--sectors 대부,저축은행`: the page says `다른 업권의 글 10건은 뺐고`, keeps `대부 1건`, `저축은행 1건`, and `업권을 읽지 못한 글 1건`, and drops the other sectors. Without `--posts` it reads the real sites: leave that to a workflow.
 
 ## The sent ledger
 

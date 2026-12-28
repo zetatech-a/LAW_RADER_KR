@@ -22,7 +22,7 @@ python -m pytest -q
 python -m src.ledger month                            # this month's sent/skipped posts per source, from state/ledger/ (read-only)
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
-python -m src.weekly --out weekly.html                # last 7 days by sector + open comment deadlines, one HTML page: lists and notice pages (max 30 per source), no email, no state, no AI
+python -m src.weekly --out weekly.html                # last 7 days by sector + open comment deadlines, one HTML page: lists and notice pages (max 30 per source), no email, no state, no AI; `--sectors 대부,저축은행` keeps those sectors plus every post without one
 ```
 
 - Never run `python -m src.main` **without** `--dry-run` in a dev or agent session: it sends real email and mutates `state/seen.json`.

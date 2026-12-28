@@ -1,6 +1,7 @@
 """한 주 글을 업권별로 묶은 HTML 한 장.
 
     python -m src.weekly --out weekly.html
+    python -m src.weekly --out weekly.html --sectors 대부,저축은행   # 고른 업권과 업권을 읽지 못한 글만
     python -m src.weekly --out weekly.html --posts 저장한목록.json --today 2026-12-24   # 네트워크 없이
 
 켜진 소스의 **목록만** 읽는다(첨부·AI 없음). 예외는 의견 제출 마감이 있는 예고 3개 소스로,
@@ -16,7 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
@@ -154,6 +155,23 @@ def _list(posts: list[Post], *, tags: bool = False) -> str:
     return "<ul>" + "".join(_item(p, tags=tags) for p in sorted(posts, key=newest)) + "</ul>"
 
 
+def pick(weeks: list[SourceWeek], chosen: tuple[str, ...], today: date) -> tuple[list[SourceWeek], int]:
+    """고른 업권의 글과 업권을 읽지 못한 글만 남긴 결과와 뺀 글 수(같은 글은 한 번만 센다)."""
+    def keep(post: Post) -> bool:
+        found = sectors_of(post)
+        return not found or bool(set(found) & set(chosen))
+
+    left_out: set[tuple[str, str]] = set()
+    kept = []
+    for week in weeks:
+        # 화면에 나왔을 글만 센다: 마감이 지난 예고는 고르지 않아도 나오지 않는다.
+        shown = [*week.posts, *week.undated, *(d.post for d in week.deadlines if d.date is None or d.date >= today)]
+        left_out |= {(p.source_key, p.post_id) for p in shown if not keep(p)}
+        kept.append(replace(week, posts=[p for p in week.posts if keep(p)], undated=[p for p in week.undated if keep(p)],
+                            deadlines=[d for d in week.deadlines if keep(d.post)]))
+    return kept, len(left_out)
+
+
 def _deadline_table(weeks: list[SourceWeek], today: date) -> str:
     """아직 남은 마감을 가까운 순서로. 날짜를 읽지 못한 예고는 맨 아래에 이유와 함께 남긴다."""
     found = [d for w in weeks for d in w.deadlines]
@@ -178,8 +196,11 @@ def _deadline_table(weeks: list[SourceWeek], today: date) -> str:
             f'<table><thead><tr><th>마감</th><th>예고</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
 
 
-def render(weeks: list[SourceWeek], today: date) -> str:
-    """한 장짜리 HTML. 제목·날짜·링크만 싣는다(본문·담당자 연락처 없음)."""
+def render(weeks: list[SourceWeek], today: date, chosen: tuple[str, ...] = ()) -> str:
+    """한 장짜리 HTML. 제목·날짜·링크만 싣는다(본문·담당자 연락처 없음). ``chosen`` 이 있으면 그 업권만."""
+    left_out = 0
+    if chosen:
+        weeks, left_out = pick(weeks, chosen, today)
     recent = [p for w in weeks if w.key not in DECISION_DAYS for p in w.posts]
     decided = [p for w in weeks if w.key in DECISION_DAYS for p in w.posts]
     undated = [p for w in weeks for p in w.undated]
@@ -198,6 +219,9 @@ def render(weeks: list[SourceWeek], today: date) -> str:
     received = sum(w.received for w in weeks)
     body = [f"<h1>금융 규제 한 주 요약 ({today - timedelta(days=WINDOW_DAYS)} ~ {today})</h1>",
             f"<p>새 글 {len(recent)}건, 목록을 받은 소스 {received}/{len(weeks)}곳</p>"]
+    if chosen:
+        body.append(f"<p>고른 업권: <b>{', '.join(chosen)}</b>. 다른 업권의 글 {left_out}건은 뺐고, "
+                    "업권을 읽지 못한 글은 모두 남겼습니다.</p>")
     if problems := [w for w in weeks if w.problem]:
         body.append('<div class="warn"><p><b>확인이 필요한 소스 '
                     f"{len(problems)}곳</b> — 아래 목록에 이 소스의 글이 빠져 있을 수 있습니다.</p><ul>"
@@ -207,9 +231,9 @@ def render(weeks: list[SourceWeek], today: date) -> str:
     if any(w.key in NOTICE_SOURCES for w in weeks):
         body.append(_deadline_table(weeks, today))
     for sector, posts in by_sector.items():
-        if posts:
+        if posts and (not chosen or sector in chosen):
             body.append(f"<h2>{sector} {len(posts)}건</h2>{_list(posts)}")
-    if empty := [s for s, posts in by_sector.items() if not posts]:
+    if empty := [s for s, posts in by_sector.items() if not posts and (not chosen or s in chosen)]:
         body.append(f'<p class="meta">이번 주 글이 없는 업권: {", ".join(empty)}</p>')
     body.append(f"<h2>업권을 읽지 못한 글 {len(unread)}건</h2>" + (_list(unread) if unread else "<p>없음</p>"))
     if bills:
@@ -260,12 +284,23 @@ class _SavedLists:
         return self.pages[post.post_id]
 
 
+def _sectors(value: str) -> tuple[str, ...]:
+    """쉼표로 나눈 업권 이름. 모르는 이름은 고를 수 있는 이름을 보이고 멈춘다."""
+    names = {n.strip() for n in value.split(",") if n.strip()}
+    if unknown := sorted(names - set(SECTORS)):
+        raise argparse.ArgumentTypeError(f"모르는 업권: {', '.join(unknown)}. 고를 수 있는 업권: {', '.join(SECTORS)}")
+    if not names:
+        raise argparse.ArgumentTypeError(f"업권을 하나 이상 고르세요: {', '.join(SECTORS)}")
+    return tuple(s for s in SECTORS if s in names)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="한 주 글을 업권별로 묶은 HTML 한 장(메일·state 변경 없음)")
     parser.add_argument("--out", type=Path, required=True, help="만들 HTML 파일")
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--posts", type=Path,
                         help='네트워크 대신 읽을 JSON: {"소스 key": [{"title", "url", "date", "detail"(예고의 상세 HTML)}, …]}')
+    parser.add_argument("--sectors", type=_sectors, default=(), help="볼 업권(쉼표로 구분). 업권을 읽지 못한 글은 늘 싣는다")
     parser.add_argument("--today", type=date.fromisoformat, help="기준일(기본: 오늘, KST)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -285,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
     today = args.today or datetime.now(_KST).date()
     weeks = collect(cfg.sources, build, today=today, limit=cfg.fetch.list_limit,
                     max_pages=cfg.fetch.max_pages)
-    args.out.write_text(render(weeks, today), encoding="utf-8")
+    args.out.write_text(render(weeks, today, args.sectors), encoding="utf-8")
     received = sum(w.received for w in weeks)
     print(f"{args.out}: 목록을 받은 소스 {received}/{len(weeks)}곳")
     if received < min(MIN_SOURCES, len(weeks)) or not weeks:
