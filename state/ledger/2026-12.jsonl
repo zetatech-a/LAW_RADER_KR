@@ -89,3 +89,4 @@
 {"at": "2026-12-29T06:24:27Z", "run": "52463863442", "source": "better_reply", "id": "dataIdx:2350", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T06:24:27Z", "run": "52463863442", "source": "better_reply", "id": "dataIdx:2351", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T06:39:14Z", "run": "52465926536", "source": "fsc_press", "id": "path:88488", "date": "2026-12-29", "sectors": ["저축은행"], "result": "sent"}
+{"at": "2026-12-29T07:24:30Z", "run": "52472263741", "source": "fsc_press", "id": "path:88489", "date": "2026-12-29", "sectors": [], "result": "sent"}
