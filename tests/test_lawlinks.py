@@ -28,7 +28,7 @@ def labels(text):
     ("「은행법」 제34조제1항에 따라", ["은행법 제34조"]),
     ("은행법 제52조의2 위반", ["은행법 제52조의2"]),
     ("은행법상 한도와 보험업법에 따른 한도", ["은행법", "보험업법"]),
-    ("개인정보보호법 개정", ["개인정보 보호법"]),                       # 띄어쓰기가 달라도 같은 이름
+    ("금융소비자보호에관한 법률 개정", ["금융소비자 보호에 관한 법률"]),                       # 띄어쓰기가 달라도 같은 이름
     ("은행업감독규정 일부개정고시안", ["은행업감독규정"]),
     ("은행법과 은행법 제34조", ["은행법 제34조"]),                       # 같은 법령은 한 번
 ])
@@ -67,14 +67,14 @@ def test_every_listed_name_is_found_as_itself():
 
 
 def test_a_card_shows_three_at_most_title_first_in_both_parts():
-    p = post("보험업법 개정", "은행법, 보험업법 제3조, 신용협동조합법, 전자금융거래법")
-    assert [x.label for x in lawlinks.of(p)] == ["보험업법", "은행법", "신용협동조합법"]
+    p = post("보험업법 개정", "은행법, 보험업법 제3조, 새마을금고법, 전자금융거래법")
+    assert [x.label for x in lawlinks.of(p)] == ["보험업법 제3조", "은행법", "새마을금고법"]
     grouped = {"금융위 · 보도자료": [p]}
     html, text = build_html(grouped), build_text(grouped)
     for part in (html, text):
         assert part.count(LABEL) == 1
         assert part.count("https://www.law.go.kr/") == 3
-    assert f"    {LABEL}:\n      보험업법 (https://www.law.go.kr/" in text
+    assert f"    {LABEL}:\n      보험업법 제3조 (https://www.law.go.kr/" in text
 
 
 def test_names_are_read_from_the_original_sections_too():
