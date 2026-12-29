@@ -82,3 +82,5 @@
 {"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250694", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250696", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250693", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T04:55:50Z", "run": "52452067374", "source": "fsc_press", "id": "path:88484", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T04:55:50Z", "run": "52452067374", "source": "fsc_press", "id": "path:88482", "date": "2026-12-29", "sectors": [], "result": "sent"}
