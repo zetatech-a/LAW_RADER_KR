@@ -1479,6 +1479,69 @@
   },
   "assembly_bill": {
     "seen": [
+      "PRC_BF9D37458A3B4D528F5BF27E1CDC4E",
+      "PRC_EA228547941B47E4AEEFB800692B54",
+      "PRC_9BFA46F2807E4B7E9A657988307CAE",
+      "PRC_EF9CC07BCED14AC7935BB3F7F1F791",
+      "PRC_073D2E1C286B48B0AD11AB9FA2278E",
+      "PRC_B4C5E524769E43A294DCFB465824F3",
+      "PRC_D0D24AFB86AC4B9AAC5E4E0FF632C1",
+      "PRC_L2K4J0V7S1R8Q0W8V4U9T3C9Z9Y5X8",
+      "PRC_2B720FE4691C42EBAAC7EDBE4C4F3B",
+      "PRC_71AB57B4803643CD89CB448D6CDEF6",
+      "PRC_42DD9EAACAB247E5A2F2062AC4C20E",
+      "PRC_A988651BA83E4B54BF1857AB34D419",
+      "PRC_4AC3187C604541A599C4EF884A7E28",
+      "PRC_1A966B0F40874228A1825B25F1CF97",
+      "PRC_3DCC4B2467704170B9134814DD8EE8",
+      "PRC_D9B25224170348C59871FCE970E032",
+      "PRC_507D39B7A3414A2AAD26144945A503",
+      "PRC_22651B9F8E024D2B99AA81F90A734A",
+      "PRC_B5B0E0AC705F49AB9A844533160CFB",
+      "PRC_D87A048341044B9B9C145021EA9975",
+      "PRC_F4B3250755DD47E1B0DD3C6F14C9FD",
+      "PRC_D665A6BC2B03428BACA606E68425A6",
+      "PRC_FE9F81BD5F5E430DB83352C7EB3156",
+      "PRC_BA8082D447B847CABE5BFE79BE3E40",
+      "PRC_40DA075778E049F4B673B185C46F20",
+      "PRC_8ADB404CD56840FEBCFD9C25E480B3",
+      "PRC_B2FC695443A74787B3DD9432097A82",
+      "PRC_728FC5BF83DB4A03929F10C9D394C7",
+      "PRC_E975F6715ADF455F90699B1E5A0F29",
+      "PRC_47B68925C9624266A9B85CB1531BBA",
+      "PRC_FB748688B26E493F9CE65AAE0EE763",
+      "PRC_W2X5W0W6U0V5D1B7C2A6B0Z5A1V7U3",
+      "PRC_67389284B2E64EC699C9D0D562F991",
+      "PRC_29C1EF1A8E0145968BA9D669205C26",
+      "PRC_B8B09E07A87245828421D829565110",
+      "PRC_66DDBBE0902349229A998080759AD6",
+      "PRC_0283176335034B51AF9D4042E0D0A0",
+      "PRC_E68FB5DE8F0946018853389CB82B50",
+      "PRC_FAFA12F90F794018B4ACD9FB00D1DB",
+      "PRC_125FC22C20694020993F6151BB02A6",
+      "PRC_D2CEABB1222B453898A17AE71C8E44",
+      "PRC_3D3095A170FC46249D5F5120EC65F7",
+      "PRC_EF3BC0A9E3534AAB8A66381F50FDEC",
+      "PRC_8B2D5958790B4E18B7B923A062A5E0",
+      "PRC_C3A45FEDC1DD4CF4A6BDDCFCC3DDA8",
+      "PRC_7F77966EC1F84C8887CFEA063355AB",
+      "PRC_B6AA65E1BCD04E73AB023FF3352A0B",
+      "PRC_A65B761D11F046D486B8F1CD608D77",
+      "PRC_D2D6C0B3Z2I4G1H7F2E5M3L4M8K2J9",
+      "PRC_4A2784E959C14E8D933949D8290DFE",
+      "PRC_AD0052FE09B447899D7F04EF809CA1",
+      "PRC_D87052AFE6674374B25ECA87326AFD",
+      "PRC_97BFDD84A1124950BF412B7E79B740",
+      "PRC_459DF8191C044001B8D542B9D21A08",
+      "PRC_3CF89400004A4E54ADEDDFFC84F56B",
+      "PRC_BED57C1B721C405CBF229C416D9CE3",
+      "PRC_7F8FEF549DBF4CAF9610E7850B5ACC",
+      "PRC_922B4C04641E4EADBAE94B90DFBC39",
+      "PRC_B07B0E5157574E24A8AEE5242EBE1B",
+      "PRC_CDD659734E87481A940A10B307A301",
+      "PRC_577971E13E5D4B22B8BCE2623959C2",
+      "PRC_B58D143DB344419DB575924F74C939",
+      "PRC_50EE4ECDB1C54AFD80AF5C310543D7",
       "PRC_364B7BE816F5429D93CFA95FD52E91",
       "PRC_2996854FE5234E00A58756230A02AF",
       "PRC_185E433271074DBE9A30536CAD251F",
@@ -5987,13 +6050,13 @@
     "pending_detail": {
       "PRC_57ADD3FE326C4C4E8C6804D17EE44A": {
         "first_seen_at": "2026-10-23T00:11:22Z",
-        "attempts": 452,
+        "attempts": 453,
         "title": "지방교부세법 일부개정법률안 (임이자의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_57ADD3FE326C4C4E8C6804D17EE44A",
         "date": "2026-10-22",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_A2A6I0J8H2G0G1E1F5N7O5M7K1L5K6": {
         "first_seen_at": "2026-10-30T00:14:41Z",
@@ -6007,23 +6070,23 @@
       },
       "PRC_2E33F24A5B1F47099B1A4857F2C83E": {
         "first_seen_at": "2026-11-09T00:13:04Z",
-        "attempts": 303,
+        "attempts": 304,
         "title": "집회 및 시위에 관한 법률 일부개정법률안 (임이자의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_2E33F24A5B1F47099B1A4857F2C83E",
         "date": "2026-11-06",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_6418BEFE9E284DECB1A83326CF1AEF": {
         "first_seen_at": "2026-11-09T00:13:04Z",
-        "attempts": 302,
+        "attempts": 303,
         "title": "인구감소지역 지원 특별법 일부개정법률안 (임이자의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_6418BEFE9E284DECB1A83326CF1AEF",
         "date": "2026-11-06",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_DE47D0EBC57D4BDC9DD776BC635F36": {
         "first_seen_at": "2026-11-25T00:14:29Z",
@@ -6057,13 +6120,13 @@
       },
       "PRC_5CAE06BB69A9435CBEAB70EF6D30E8": {
         "first_seen_at": "2026-11-26T00:14:32Z",
-        "attempts": 142,
+        "attempts": 143,
         "title": "상가건물 임대차보호법 일부개정법률안 (김용민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_5CAE06BB69A9435CBEAB70EF6D30E8",
         "date": "2026-11-25",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_F36C30AC80C14FCA824E69B5A78ABD": {
         "first_seen_at": "2026-11-26T00:14:32Z",
@@ -6097,63 +6160,63 @@
       },
       "PRC_B2F2F6ECA0174379905CC838B389D1": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 133,
+        "attempts": 134,
         "title": "경찰공무원법 일부개정법률안 (박주민의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_B2F2F6ECA0174379905CC838B389D1",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_4F723A6C09144292B6437D2E45336B": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 133,
+        "attempts": 134,
         "title": "부패방지 및 국민권익위원회의 설치와 운영에 관한 법률 일부개정법률안 (한민수의원 등 11인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_4F723A6C09144292B6437D2E45336B",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_033E8B77CE3D4630B0A73C324B59D0": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 134,
+        "attempts": 135,
         "title": "청소년 보호법 일부개정법률안 (김도읍의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_033E8B77CE3D4630B0A73C324B59D0",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_3C1F1F4424714DA5BB36B07BCA2680": {
         "first_seen_at": "2026-12-10T00:12:39Z",
-        "attempts": 133,
+        "attempts": 134,
         "title": "변호사시험법 일부개정법률안 (이언주의원 등 10인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_3C1F1F4424714DA5BB36B07BCA2680",
         "date": "2026-12-09",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T00:09:07Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_185E433271074DBE9A30536CAD251F": {
         "first_seen_at": "2026-12-25T00:15:04Z",
-        "attempts": 27,
+        "attempts": 28,
         "title": "민사소송법 일부개정법률안 (송옥주의원 등 13인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_185E433271074DBE9A30536CAD251F",
         "date": "2026-12-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T09:08:25Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       },
       "PRC_97C2B13545594DEA90F1A95F9EDF53": {
         "first_seen_at": "2026-12-25T00:15:04Z",
-        "attempts": 27,
+        "attempts": 28,
         "title": "형사소송법 일부개정법률안 (김동아의원 등 12인)",
         "url": "https://likms.assembly.go.kr/bill/bi/billDetailPage.do?billId=PRC_97C2B13545594DEA90F1A95F9EDF53",
         "date": "2026-12-24",
         "status": "pending",
         "note": "billInfo.do 정상 응답에 제안이유 섹션이 아직 없음",
-        "last_attempt_at": "2026-12-28T09:08:25Z"
+        "last_attempt_at": "2026-12-29T00:16:22Z"
       }
     }
   },
