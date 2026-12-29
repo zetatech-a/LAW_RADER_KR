@@ -75,3 +75,5 @@
 {"at": "2026-12-29T00:39:17Z", "run": "52418447753", "source": "fsc_press", "id": "path:88479", "date": "2026-12-29", "sectors": ["금융투자"], "result": "sent"}
 {"at": "2026-12-29T00:54:37Z", "run": "52420486125", "source": "fsc_press", "id": "path:88480", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T00:54:37Z", "run": "52420486125", "source": "fss_press", "id": "nttId:250689", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T02:24:49Z", "run": "52432600061", "source": "pipc_notice", "id": "nttId:12769", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
+{"at": "2026-12-29T02:24:49Z", "run": "52432600061", "source": "pipc_press", "id": "nttId:12770", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
