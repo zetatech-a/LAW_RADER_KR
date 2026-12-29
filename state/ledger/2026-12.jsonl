@@ -77,3 +77,8 @@
 {"at": "2026-12-29T00:54:37Z", "run": "52420486125", "source": "fss_press", "id": "nttId:250689", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T02:24:49Z", "run": "52432600061", "source": "pipc_notice", "id": "nttId:12769", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
 {"at": "2026-12-29T02:24:49Z", "run": "52432600061", "source": "pipc_press", "id": "nttId:12770", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
+{"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250695", "date": "2026-12-29", "sectors": ["보험"], "result": "sent"}
+{"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250697", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250694", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250696", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T03:10:37Z", "run": "52438516797", "source": "fss_press", "id": "nttId:250693", "date": "2026-12-29", "sectors": [], "result": "sent"}
