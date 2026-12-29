@@ -35,6 +35,21 @@ grep -o '<h2>[^<]*' "$D/weekly.html"
 
 Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Add `--sectors 대부,저축은행`: the page says `다른 업권의 글 10건은 뺐고`, keeps `대부 1건`, `저축은행 1건`, and `업권을 읽지 못한 글 1건`, and drops the other sectors. Without `--posts` it reads the real sites: leave that to a workflow.
 
+## Law names on a card
+
+Reaches: `src/lawlinks.py` and the mail card. Builds addresses only; it never opens law.go.kr.
+
+```bash
+python - <<'EOF'
+from src.models import Post
+from src.notifier import build_text
+print(build_text({"금융위 · 보도자료": [Post("fsc_press", "금융위 · 보도자료", "1", "은행법 시행세칙 없는 이름 점검",
+    "https://example.org/1", "2026-12-24", "「은행법」 제34조의2와 저축은행법인, 은행업감독규정 제3조를 고친다.")]}))
+EOF
+```
+
+Good: under `제목·본문에 나온 법령:` stand `은행법 제34조의2` and `은행업감독규정 제3조`, each with a `https://www.law.go.kr/` address, and nothing for `저축은행법인`. To add a name, open its address first and check that the page title is that name.
+
 ## The sent ledger
 
 Reaches: `src/ledger.py` files and the monthly count. Uses made-up posts in a temporary folder.

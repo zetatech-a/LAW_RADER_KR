@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr
 
+from . import lawlinks
 from .config import EmailConfig
 from .models import (
     ASSEMBLY_SOURCE_KEY,
@@ -37,6 +38,7 @@ from .snippet import (
 log = logging.getLogger(__name__)
 
 _SECTOR_LABEL = "업권(제목 기준)"
+_LAW_LABEL = "제목·본문에 나온 법령"
 
 
 def _esc(s: str) -> str:
@@ -443,6 +445,15 @@ def _sector_label(p: Post) -> str:
         return ""
 
 
+def _law_links(p: Post) -> list[lawlinks.LawLink]:
+    """글에 나온 법령의 주소. 실패하면 빈 목록이다(어떤 예외도 메일 발송을 막지 않는다)."""
+    try:
+        return lawlinks.of(p)
+    except Exception as e:  # noqa: BLE001 — 링크 하나 때문에 메일이 멈추면 안 된다
+        log.warning("[%s] 법령 링크 실패(%s)", p.source_key, type(e).__name__)
+        return []
+
+
 def _card(p: Post, accent: str) -> str:
     """게시글 1건 카드."""
     rows = [
@@ -461,6 +472,15 @@ def _card(p: Post, accent: str) -> str:
     if sector:
         rows.append(
             f"<div style='margin:4px 0 0;font-size:12px;color:#475569'>{_esc(sector)}</div>"
+        )
+
+    laws = _law_links(p)
+    if laws:
+        items = ", ".join(
+            f"<a href='{_esc(link.url)}' style='color:#475569'>{_esc(link.label)}</a>" for link in laws
+        )
+        rows.append(
+            f"<div style='margin:4px 0 0;font-size:12px;color:#475569'>{_LAW_LABEL}: {items}</div>"
         )
 
     block = _summary_block(p, accent)
@@ -694,6 +714,10 @@ def _text_sections(posts_by_source: dict[str, list[Post]]) -> list[str]:
             elif _is_pending(p):
                 lines.append(f"    [{_PENDING_LABEL}]")
                 lines.append(f"      {_PENDING_TEXT}")
+            laws = _law_links(p)
+            if laws:
+                lines.append(f"    {_LAW_LABEL}:")
+                lines.extend(f"      {link.label} ({link.url})" for link in laws)
             lines.append(f"    {p.url}")
             for a in p.attachments:
                 lines.append(f"      첨부: {a.filename} ({a.url})")

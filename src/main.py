@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import ledger
+from . import lawlinks, ledger
 from .backlog_guard import GuardSettings
 from .backlog_guard import describe_reasons as describe_guard_reasons
 from .backlog_guard import screen as screen_backlog
@@ -728,6 +728,7 @@ def run(argv=None) -> int:
     # AI 집계는 요약 단계를 지난 뒤, 발송 직전에 남긴다(발송 성패와 무관하게 기록).
     _log_body_kinds(llm_input)
     _log_ai_summary(cfg, llm_input)
+    _log_law_links(llm_input)
 
     if args.dry_run:
         _print_dry_run(posts_by_source, detail_updates)
@@ -1317,6 +1318,17 @@ def _log_ai_summary(cfg, posts_by_source: dict[str, list[Post]]) -> None:
         summarized,
         max(targets - summarized, 0),
     )
+
+
+def _log_law_links(posts_by_source: dict[str, list[Post]]) -> None:
+    """법령 링크가 붙은 글 수(받는 묶음과 상관없이 같은 글은 한 번). 관찰용이라 실패해도 실행을 막지 않는다."""
+    try:
+        posts = {p.uid: p for group in posts_by_source.values() for p in group}.values()
+        titled = sum(1 for p in posts if lawlinks.in_title(p))
+        linked = sum(1 for p in posts if lawlinks.of(p))
+        log.info("법령 링크: 제목 %d건, 본문 %d건", titled, linked - titled)
+    except Exception as e:  # noqa: BLE001
+        log.warning("법령 링크 집계 실패(%s)", type(e).__name__)
 
 
 def _print_dry_run(

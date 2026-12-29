@@ -28,6 +28,7 @@ from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
 from .config import SourceConfig, load_config
 from .deadlines import NOTICE_DAYS, NOTICE_SOURCES, Deadline, read_deadlines
 from .fetcher import Fetcher
+from .lawlinks import of as law_links
 from .models import ASSEMBLY_SOURCE_KEY, Post
 from .scrapers import build_scraper
 from .sectors import SECTORS, sectors_of
@@ -145,7 +146,9 @@ def _title(post: Post) -> str:
 def _item(post: Post, *, tags: bool = False) -> str:
     found = ", ".join(sectors_of(post)) if tags else ""
     meta = " · ".join(escape(x) for x in (post.date or "날짜 없음", post.source_name, found) if x)
-    return f'<li>{_title(post)}<br><span class="meta">{meta}</span></li>'
+    laws = "".join(f' · <a href="{escape(x.url)}" rel="noreferrer">{escape(x.label)}</a>'
+                   for x in law_links(post))
+    return f'<li>{_title(post)}<br><span class="meta">{meta}{laws}</span></li>'
 
 
 def _list(posts: list[Post], *, tags: bool = False) -> str:

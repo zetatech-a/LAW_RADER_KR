@@ -242,7 +242,7 @@ def test_the_command_writes_a_page_and_fails_when_too_few_sources_answer(tmp_pat
 def test_no_mail_no_state_no_ai_and_no_attachments():
     tree = ast.parse((ROOT / "src/weekly.py").read_text(encoding="utf-8"))
     used = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
-    assert used == {"backlog_guard", "config", "deadlines", "fetcher", "models", "scrapers", "sectors"}
+    assert used == {"backlog_guard", "config", "deadlines", "fetcher", "lawlinks", "models", "scrapers", "sectors"}
     called = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert not called & {"enrich", "download", "collect"}
 
