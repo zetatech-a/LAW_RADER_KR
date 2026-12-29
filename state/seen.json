@@ -362,6 +362,7 @@
   },
   "fsc_legislation": {
     "seen": [
+      "noticeId:4202",
       "noticeId:4201",
       "noticeId:4200",
       "noticeId:4199",
@@ -6237,6 +6238,7 @@
   },
   "pipc_notice": {
     "seen": [
+      "nttId:12773",
       "nttId:12769",
       "nttId:12767",
       "nttId:12758",

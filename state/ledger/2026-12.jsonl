@@ -90,3 +90,5 @@
 {"at": "2026-12-29T06:24:27Z", "run": "52463863442", "source": "better_reply", "id": "dataIdx:2351", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T06:39:14Z", "run": "52465926536", "source": "fsc_press", "id": "path:88488", "date": "2026-12-29", "sectors": ["저축은행"], "result": "sent"}
 {"at": "2026-12-29T07:24:30Z", "run": "52472263741", "source": "fsc_press", "id": "path:88489", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T07:54:23Z", "run": "52476528064", "source": "fsc_legislation", "id": "noticeId:4202", "date": "2026-12-29", "sectors": ["온라인투자연계금융"], "result": "sent"}
+{"at": "2026-12-29T07:54:23Z", "run": "52476528064", "source": "pipc_notice", "id": "nttId:12773", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
