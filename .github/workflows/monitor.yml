@@ -57,7 +57,11 @@ jobs:
           echo "cron_expression=${CRON_EXPRESSION}"
           echo "job_started_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
+      # ref 를 적지 않으면 실행이 만들어진 때의 커밋을 받는다. 러너를 오래 기다린 실행은 그 사이
+      # 다른 실행이 저장한 seen 을 모른 채 같은 글을 다시 보낸다(2026-12-29 run 52430632756).
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v7
         with:
