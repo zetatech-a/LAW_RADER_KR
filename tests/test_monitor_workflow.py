@@ -124,6 +124,19 @@ def test_monitor_concurrency_protection_is_unchanged():
     assert concurrency["cancel-in-progress"] is False
 
 
+def test_checkout_takes_the_branch_as_it_is_when_the_job_starts():
+    """러너를 기다리는 동안 다른 실행이 저장한 seen 을 받아야 한다.
+
+    ref 가 없으면 실행이 **만들어진** 때의 커밋을 받는다. 2026-12-29 run 52430632756 은
+    러너를 22분 기다린 뒤 옛 seen 으로 시작해, 그 사이 run 52432600061 이 보낸 글 2건을
+    다시 메일로 보냈다.
+    """
+    steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["monitor"]["steps"]
+    checkouts = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]
+    assert len(checkouts) == 1
+    assert checkouts[0].get("with", {}).get("ref") == "${{ github.ref_name }}"
+
+
 # ── Windows 러너(2026-12-24) ────────────────────────────────────────────────
 def test_monitor_runs_on_windows_with_bash_and_utf8():
     """ubuntu-latest 는 정부 사이트가 자주 막히는 AWS 에도 배정된다."""
