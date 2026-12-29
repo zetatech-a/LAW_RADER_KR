@@ -86,3 +86,5 @@
 {"at": "2026-12-29T04:55:50Z", "run": "52452067374", "source": "fsc_press", "id": "path:88482", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T05:09:29Z", "run": "52454003206", "source": "fsc_press", "id": "path:88485", "date": "2026-12-29", "sectors": ["은행", "금융투자"], "result": "sent"}
 {"at": "2026-12-29T05:09:29Z", "run": "52454003206", "source": "pipc_press", "id": "nttId:12771", "date": "2026-12-29", "sectors": ["개인정보"], "result": "sent"}
+{"at": "2026-12-29T06:24:27Z", "run": "52463863442", "source": "better_reply", "id": "dataIdx:2350", "date": "2026-12-29", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T06:24:27Z", "run": "52463863442", "source": "better_reply", "id": "dataIdx:2351", "date": "2026-12-29", "sectors": [], "result": "sent"}
