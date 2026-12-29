@@ -72,3 +72,4 @@
 {"at": "2026-12-29T00:16:22Z", "run": "52414224345", "source": "assembly_bill", "id": "PRC_577971E13E5D4B22B8BCE2623959C2", "date": "2026-12-28", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T00:16:22Z", "run": "52414224345", "source": "assembly_bill", "id": "PRC_B58D143DB344419DB575924F74C939", "date": "2026-12-28", "sectors": [], "result": "sent"}
 {"at": "2026-12-29T00:16:22Z", "run": "52414224345", "source": "assembly_bill", "id": "PRC_50EE4ECDB1C54AFD80AF5C310543D7", "date": "2026-12-28", "sectors": [], "result": "sent"}
+{"at": "2026-12-29T00:39:17Z", "run": "52418447753", "source": "fsc_press", "id": "path:88479", "date": "2026-12-29", "sectors": ["금융투자"], "result": "sent"}
