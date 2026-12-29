@@ -1,1 +1,10 @@
-{}
+{
+  "fsc_press": {
+    "failures": 1,
+    "since": "2026-12-29T08:25:06Z"
+  },
+  "fsc_legislation": {
+    "failures": 1,
+    "since": "2026-12-29T08:25:06Z"
+  }
+}
