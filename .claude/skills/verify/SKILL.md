@@ -35,6 +35,19 @@ grep -o '<h2>[^<]*' "$D/weekly.html"
 
 Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Add `--sectors 대부,저축은행`: the page says `다른 업권의 글 10건은 뺐고`, keeps `대부 1건`, `저축은행 1건`, and `업권을 읽지 못한 글 1건`, and drops the other sectors. Without `--posts` it reads the real sites: leave that to a workflow.
 
+## The digest mail of last week
+
+Reaches: `src/digest.py` (sending day, which week a post belongs to), `src/digest_kinds.py`, `src/digest_mail.py`. Sends nothing; an empty ledger folder stands in for `state/ledger/`.
+
+```bash
+D=$(mktemp -d)
+python -m src.digest week --posts tests/fixtures/synthetic/weekly_posts.json --ledger "$D" --today 2026-12-28 --out "$D/week.html"; echo "exit=$?"
+cat "$D/week.txt"
+python -m src.digest week --today 2026-12-29 --out "$D/no.html"; echo "exit=$?"   # not a sending day
+```
+
+Good: `지난주 정리 12. 21.~27. | 새 글 5건`, `exit=0`; the text has two dates ahead, `업권 이름이 적힌 규정·방안 2건`, every post under its sector, `업권 이름이 없는 글`, and no sentence about what a sector must do; the second run prints the sending day and `exit=3`. Open `week.html` in a browser: it has no `<style>`, so it looks the same in a mail program.
+
 ## Law names on a card
 
 Reaches: `src/lawlinks.py` and the mail card. Builds addresses only; it never opens law.go.kr.

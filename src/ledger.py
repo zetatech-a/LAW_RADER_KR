@@ -80,7 +80,7 @@ def _read(path: Path) -> tuple[list[dict], int]:
     return rows, broken
 
 
-def _read_all(folder: Path) -> list[dict]:
+def read_all(folder: Path) -> list[dict]:
     return [row for path in sorted(folder.glob("*.jsonl")) for row in _read(path)[0]]
 
 
@@ -141,7 +141,7 @@ def append(
     if not rows and not gap:
         return 0
 
-    known = {_key(row) for row in _read_all(folder)}
+    known = {_key(row) for row in read_all(folder)}
     fresh = [{**base, "result": GAP, "day": day, "count": n} for day, n in sorted(gap.items())]
     for row in rows:
         if _key(row) not in known:
@@ -223,7 +223,7 @@ def summarize(folder: Path, month: str) -> Month:
     path = folder / f"{month}.jsonl"
     rows, broken = _read(path) if path.exists() else ([], 0)
     # 넘긴 글을 되살려 보낸 달, 빠진 날을 옮겨 적은 달은 다를 수 있으므로 모든 달을 본다.
-    everything = _read_all(folder)
+    everything = read_all(folder)
     sent_ever = {_key(r)[:2] for r in everything if r["result"] == SENT}
     sources: dict[str, SourceMonth] = defaultdict(SourceMonth)
     skipped: list[dict] = []

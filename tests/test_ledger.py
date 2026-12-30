@@ -147,7 +147,7 @@ def test_one_subscriber_of_everything_makes_every_post_sent(tmp_path, monkeypatc
 
 
 @pytest.mark.usefixtures("legacy_delivery")
-@pytest.mark.parametrize("broken", ["sectors_of", "_read_all"])
+@pytest.mark.parametrize("broken", ["sectors_of", "read_all"])
 def test_ledger_failure_keeps_mail_and_seen_and_is_shown_later(tmp_path, monkeypatch, capsys, broken):
     path = _seed_state(tmp_path, seen=["seed"])
 
