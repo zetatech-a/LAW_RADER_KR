@@ -1,0 +1,25 @@
+{
+ "fsc_press": [
+  {
+   "id": "1",
+   "title": "서민의 이자 부담을 낮추겠습니다",
+   "url": "https://example.org/fsc/1",
+   "date": "2026-12-29",
+   "detail": "<div class=\"board-view-wrap\"><div class=\"body\"><p>금융위원회는 채무조정 요청권 안내를 강화한다.</p><p>저축은행 및 여신전문금융회사는</p><p>연체가 생기기 전에 안내해야 한다.</p><p>담당 부서</p><p>은행과 책임자 과장 가상인 (02-0000-0000)</p></div></div>"
+  },
+  {
+   "id": "2",
+   "title": "은행의 가계대출 관리 현황",
+   "url": "https://example.org/fsc/2",
+   "date": "2026-12-29",
+   "detail": "<div class=\"board-view-wrap\"><div class=\"body\"><p>은행권의 12월 가계대출은 줄었다.</p></div></div>"
+  },
+  {
+   "id": "3",
+   "title": "2027년 업무계획 간담회",
+   "url": "https://example.org/fsc/3",
+   "date": "2026-12-28",
+   "detail": "<div class=\"board-view-wrap\"><div class=\"body\"><p>(일시/장소)</p><p>'26.12.28. 은행회관</p><p>(참석자)</p><p>금융위원회 자본시장국장, 보험연구원, 증권사 대표</p><p>□ 새해 업무의 방향을 논의했다.</p><p>첨부파일 (1)</p><p>보험업권 자료.pdf</p></div></div>"
+  }
+ ]
+}
