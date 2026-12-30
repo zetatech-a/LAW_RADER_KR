@@ -177,3 +177,5 @@
 {"at": "2026-12-30T00:16:05Z", "run": "52642865844", "source": "assembly_bill", "id": "PRC_6E4F4A9B0B724BFEA08CED17CD5C23", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T00:16:05Z", "run": "52642865844", "source": "assembly_bill", "id": "PRC_1D1FB889AB2549A9A1644F8E3A59F5", "date": "2026-12-29", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T00:24:45Z", "run": "52645163721", "source": "fsc_press", "id": "path:88494", "date": "2026-12-30", "sectors": [], "result": "sent"}
+{"at": "2026-12-30T00:54:28Z", "run": "52649623507", "source": "better_reply", "id": "dataIdx:2352", "date": "2026-12-30", "sectors": [], "result": "sent"}
+{"at": "2026-12-30T00:54:28Z", "run": "52649623507", "source": "better_reply", "id": "dataIdx:2353", "date": "2026-12-30", "sectors": ["저축은행", "금융투자"], "result": "sent"}
