@@ -67,12 +67,14 @@ day = datetime(2026, 12, 11, tzinfo=timezone.utc)
 folder = ledger.ledger_dir(Path(sys.argv[1]) / "seen.json")
 ledger.append(folder, [post(1), post(2)], [(post(3), ledger.REASON_CAP), (post(4), ledger.REASON_CAP)], now=day)
 ledger.append(folder, [post(3)], [], now=day)   # sent later by a backfill
+ledger.mark_lists(folder, ["fss_press"], ["fsc_press"], now=day)
 EOF
-python -m src.ledger month 2026-12 --state "$D/seen.json"
+python -m src.ledger month 2026-12 --state "$D/seen.json" --out "$D/month.html"
+python -m src.ledger month --out "$D/real.html"   # the ledger of this checkout
 head -1 "$D/ledger/2026-12.jsonl"
 ```
 
-Good: `보냄 3 · 넘김 2`, `나중에 보충 발송됨 1`, `보충 발송 안 됨 1`, and the first line has no title or link.
+Good: `보냄 3 · 넘김 2`, `나중에 보충 발송됨 1`, `보충 발송 안 됨 1`, `fsc_press: 목록을 받지 못함`, the two skipped posts with title and link, and the first line of the file has no title or link. Open the HTML files in a browser: posts by sector and source, and the share without a sector.
 
 ## Checks on all
 

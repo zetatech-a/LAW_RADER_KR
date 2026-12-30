@@ -568,6 +568,7 @@ def run(argv=None) -> int:
                 Path(args.state).with_name(SourceHealth.FILENAME), selected_keys, source_issues
             )
         )
+        _mark_lists(Path(args.state), selected_keys, source_issues)
     _report_sources(source_issues)
 
     # 선택된 소스가 있는데 하나도 목록 수집에 성공하지 못했는가.
@@ -813,6 +814,19 @@ def run(argv=None) -> int:
     # 상세 재조회·업데이트 발송이 성공했더라도 목록 전면 장애는 그대로 실패로 보고한다
     # (Actions 를 초록불로 만들어 list 쪽 장애를 숨기지 않는다).
     return 1 if collection_failed_globally else 0
+
+
+def _mark_lists(state_path: Path, selected_keys: list[str], issues) -> None:
+    """오늘 목록을 받은 소스와 받지 못한 소스를 장부에 남긴다. 실패해도 실행에 영향이 없다."""
+    try:
+        bad = {it.key for it in issues if it.kind in (SOURCE_LIST_ERROR, SOURCE_PARSE_ZERO)}
+        ledger.mark_lists(
+            ledger.ledger_dir(state_path),
+            [k for k in selected_keys if k not in bad],
+            [k for k in selected_keys if k in bad],
+        )
+    except Exception as e:  # noqa: BLE001
+        log.warning("목록 받은 날 기록 실패: %s", type(e).__name__)
 
 
 def _write_ledger(state_path: Path, posts_by_source, skipped, groups) -> None:
