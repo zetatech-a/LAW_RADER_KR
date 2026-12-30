@@ -202,3 +202,4 @@
 {"at": "2026-12-30T03:09:25Z", "run": "52668374053", "source": "pipc_press", "id": "nttId:12776", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}
 {"at": "2026-12-30T04:08:55Z", "run": "52676416788", "source": "fsc_press", "id": "path:88497", "date": "2026-12-30", "sectors": ["보험"], "result": "sent"}
 {"at": "2026-12-30T06:09:00Z", "run": "52692079488", "source": "better_reply", "id": "dataIdx:2354", "date": "2026-12-30", "sectors": [], "result": "sent"}
+{"at": "2026-12-30T06:23:48Z", "run": "52694115700", "source": "fss_sanction", "id": "exam:202400105_1", "date": "2026-12-30", "sectors": [], "result": "sent"}
