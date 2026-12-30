@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -41,6 +42,10 @@ def _press(n: int, day: str = "2026-12-10", prefix: str = "P") -> list[Post]:
 
 def _rows(state_path) -> list[dict]:
     folder = ledger.ledger_dir(state_path)
+    return [row for row in _all_rows(folder) if row["result"] not in (ledger.LISTED, ledger.UNLISTED)]
+
+
+def _all_rows(folder) -> list[dict]:
     return [json.loads(line) for path in sorted(folder.glob("*.jsonl"))
             for line in path.read_text(encoding="utf-8").splitlines()]
 
@@ -94,14 +99,17 @@ def test_dropped_bill_is_recorded_as_skipped(tmp_path, monkeypatch):
 
 
 @pytest.mark.usefixtures("legacy_delivery")
-def test_failed_mail_and_dry_run_leave_the_ledger_alone(tmp_path, monkeypatch):
+def test_failed_mail_leaves_no_post_and_dry_run_leaves_nothing(tmp_path, monkeypatch):
     path = _seed_state(tmp_path, seen=["seed"])
     ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=_press(1),
                send_error=RuntimeError("smtp down"))
     assert ctx.rc == 1
-    _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=_press(1),
+    assert _rows(path) == []  # 목록은 받았고 메일은 나가지 않았다
+    assert [r["result"] for r in _all_rows(ledger.ledger_dir(path))] == ["listed"]
+    other = _seed_state(tmp_path / "dry", seen=["seed"])
+    _run(tmp_path, monkeypatch, state_path=other, only=PRESS_KEY, new_press=_press(1),
          argv_extra=("--dry-run",))
-    assert not ledger.ledger_dir(path).exists()
+    assert not ledger.ledger_dir(other).exists()
 
 
 @pytest.mark.usefixtures("legacy_delivery")
@@ -232,3 +240,97 @@ def test_the_ledger_and_the_mail_card_read_the_same_sectors(tmp_path):
     ledger.append(ledger.ledger_dir(tmp_path / "seen.json"), posts, [])
     assert [r["sectors"] for r in _rows(tmp_path / "seen.json")] == [list(sectors_of(p)) for p in posts] == [
         ["개인정보"], ["은행", "개인정보"]]
+
+
+# --- 받지 못한 날과 글이 없던 날 -----------------------------------------------
+
+
+def _at(day: int, hour: int = 3) -> datetime:
+    return datetime(2026, 12, day, hour, tzinfo=timezone.utc)
+
+
+def test_a_source_that_failed_all_day_is_not_zero_posts(tmp_path, monkeypatch):
+    path = _seed_state(tmp_path, seen=["seed"])
+    for _ in range(3):  # 전 소스 실패라 실행도 실패로 끝나지만 기록은 남는다
+        assert _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, collect_error=TimeoutError("x")).rc == 1
+    folder, day = ledger.ledger_dir(path), f"{datetime.now(ledger.KST):%Y-%m-%d}"
+    assert _all_rows(folder) == [{"day": day, "source": PRESS_KEY, "result": "unlisted"}]  # 하루 한 줄
+    text = ledger.month_text(folder, _month())
+    assert f"- {PRESS_KEY}: 목록을 받지 못함 · 받지 못한 날 1일({day[5:]})" in text
+    assert f"{PRESS_KEY}: 보냄" not in text
+    # 같은 날 뒤 회차에 받으면 받은 날이다.
+    assert _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY).rc == 0
+    assert _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, collect_error=TimeoutError("x")).rc == 1
+    assert [r["result"] for r in _all_rows(folder)] == ["unlisted", "listed"]
+    text = ledger.month_text(folder, _month())
+    assert "받지 못한 날" not in text and "보냄 0" in text and "새 글 없던 날 1일" in text
+
+
+def test_a_list_of_nothing_counts_as_not_received(tmp_path, monkeypatch):
+    path = _seed_state(tmp_path, seen=["seed"])
+    _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, scanned_zero=True)
+    assert [r["result"] for r in _all_rows(ledger.ledger_dir(path))] == ["unlisted"]
+
+
+@pytest.mark.usefixtures("legacy_delivery")
+def test_a_failure_to_mark_changes_nothing_else(tmp_path, monkeypatch):
+    path = _seed_state(tmp_path, seen=["seed"])
+    monkeypatch.setattr(ledger, "mark_lists", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
+    ctx = _run(tmp_path, monkeypatch, state_path=path, only=PRESS_KEY, new_press=_press(1))
+    assert ctx.rc == 0 and len(ctx.digests) == 1 and "P000" in State(path).seen_ids(PRESS_KEY)
+    assert [r["result"] for r in _rows(path)] == ["sent"]
+
+
+def test_the_month_tells_no_record_not_received_and_no_posts_apart(tmp_path):
+    ledger.append(tmp_path, _press(1), [], now=_at(2))  # 목록 기록이 생기기 전의 글
+    assert "목록을 받은 날 기록 없음" in ledger.month_text(tmp_path, "2026-12")
+    ledger.mark_lists(tmp_path, [PRESS_KEY], ["fsc_press"], now=_at(10))
+    ledger.append(tmp_path, _press(2), [], now=_at(10))
+    ledger.mark_lists(tmp_path, [PRESS_KEY, "fsc_press"], [], now=_at(11))
+    ledger.mark_lists(tmp_path, [PRESS_KEY], ["fsc_press"], now=_at(14, 16))  # KST 12-15
+    text = ledger.month_text(tmp_path, "2026-12")
+    assert "- fsc_press: 보냄 0 · 넘김 0 · 받는 사람 없음 0 · 받지 못한 날 2일(12-10, 12-15) · 새 글 없던 날 1일" in text
+    assert f"- {PRESS_KEY}: 보냄 2 · 넘김 0 · 받는 사람 없음 0 · 새 글 없던 날 2일" in text
+    assert "2026-12-10부터 기록 — 그 전 날은 기록 없음" in text
+    assert "실행 기록 없는 날 3일(12-12, 12-13, 12-14)" in text
+
+
+def test_skipped_posts_are_listed_with_link_and_reason(tmp_path):
+    post = Post(PRESS_KEY, "금감원", "X", "<b>제목</b>", "https://example.org/?a=1&b=2", "2026-12-10")
+    bad = Post(PRESS_KEY, "금감원", "Y", "나쁜 주소", "javascript:alert(1)", "")
+    ledger.append(tmp_path, [], [(post, ledger.REASON_CAP), (bad, ledger.REASON_BACKLOG)], now=NOW)
+    text = ledger.month_text(tmp_path, "2026-12")
+    assert "<b>제목</b> (2026-12-10, 상한 초과) https://example.org/?a=1&b=2" in text and "과거분 보호" in text
+    page = ledger.month_html(tmp_path, "2026-12")
+    assert '<a href="https://example.org/?a=1&amp;b=2" rel="noreferrer">&lt;b&gt;제목&lt;/b&gt;</a>' in page
+    assert "<b>제목" not in page and "javascript:" not in page
+
+
+# --- 업권별 한 장 -------------------------------------------------------------
+
+
+def _cells(page: str, row: str) -> list[str]:
+    found = re.search(rf"<tr><th>{row}</th>(.*?)</tr>", page)
+    return re.findall(r"<td>(.*?)</td>", found[1])
+
+
+def test_the_sheet_counts_sectors_by_source_and_leaves_bills_out_of_the_rate(tmp_path, capsys):
+    def post(key, n, title):
+        return Post(key, key, f"{key}{n}", title, "https://example.org", "2026-12-10")
+
+    sent = [post(PRESS_KEY, 1, "저축은행 점검"), post(PRESS_KEY, 2, "은행·보험 점검"), post(PRESS_KEY, 3, "회의 개최"),
+            *(post(ASSEMBLY_SOURCE_KEY, n, "아무 법률안") for n in range(5))]
+    state = tmp_path / "seen.json"
+    ledger.append(ledger.ledger_dir(state), sent, [], now=NOW)
+    out = tmp_path / "month.html"
+    assert ledger.main(["month", "2026-12", "--state", str(state), "--out", str(out)]) == 0
+    assert f"HTML: {out}" in capsys.readouterr().out
+    page = out.read_text(encoding="utf-8")
+    assert _cells(page, "저축은행") == ["1", "", "1"]
+    assert _cells(page, "업권 표시 없음") == ["6", "5", "1"]
+    assert "의안을 뺀 보낸 글 3건 가운데 업권 표시 없음 1건(33%). 기준 70% 이하." in page
+    assert "<script" not in page and "default-src 'none'" in page
+    few = tmp_path / "few"
+    ledger.append(few, [post(PRESS_KEY, n, "회의 개최") for n in range(4)], [], now=NOW)
+    assert "업권 표시 없음 4건(100%). 기준 70%를 넘음." in ledger.month_html(few, "2026-12")
+    assert "기록 없음" in ledger.month_html(tmp_path / "none", "2026-12")
