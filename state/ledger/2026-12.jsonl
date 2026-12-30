@@ -184,3 +184,4 @@
 {"at": "2026-12-30T01:09:37Z", "run": "52651809767", "source": "pipc_press", "id": "nttId:12774", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}
 {"at": "2026-12-30T01:24:19Z", "run": "52653981888", "source": "fsc_press", "id": "path:88495", "date": "2026-12-30", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T01:24:19Z", "run": "52653981888", "source": "fss_sanction", "id": "exam:202500176_1", "date": "2026-12-22", "sectors": ["금융투자"], "result": "sent"}
+{"at": "2026-12-30T02:08:50Z", "run": "52660193036", "source": "fss_press", "id": "nttId:250720", "date": "2026-12-30", "sectors": [], "result": "sent"}
