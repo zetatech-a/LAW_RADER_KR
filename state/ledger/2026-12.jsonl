@@ -179,3 +179,6 @@
 {"at": "2026-12-30T00:24:45Z", "run": "52645163721", "source": "fsc_press", "id": "path:88494", "date": "2026-12-30", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T00:54:28Z", "run": "52649623507", "source": "better_reply", "id": "dataIdx:2352", "date": "2026-12-30", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T00:54:28Z", "run": "52649623507", "source": "better_reply", "id": "dataIdx:2353", "date": "2026-12-30", "sectors": ["저축은행", "금융투자"], "result": "sent"}
+{"at": "2026-12-30T01:09:37Z", "run": "52651809767", "source": "fss_press", "id": "nttId:250719", "date": "2026-12-30", "sectors": [], "result": "sent"}
+{"at": "2026-12-30T01:09:37Z", "run": "52651809767", "source": "pipc_press", "id": "nttId:12775", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}
+{"at": "2026-12-30T01:09:37Z", "run": "52651809767", "source": "pipc_press", "id": "nttId:12774", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}

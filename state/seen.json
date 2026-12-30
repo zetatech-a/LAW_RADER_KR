@@ -440,6 +440,7 @@
   },
   "fss_press": {
     "seen": [
+      "nttId:250719",
       "nttId:250716",
       "nttId:250695",
       "nttId:250697",
@@ -6444,6 +6445,8 @@
   },
   "pipc_press": {
     "seen": [
+      "nttId:12775",
+      "nttId:12774",
       "nttId:12771",
       "nttId:12770",
       "nttId:12762",
