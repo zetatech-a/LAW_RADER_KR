@@ -38,18 +38,18 @@ MAX_DETAILS = 30
 # 사이트가 통째로 막혔을 때 글마다 시간 초과를 기다리지 않는다.
 MAX_FAILURES = 3
 
-_DATE = r"(?<!\d)(?:20\d{2}|['‘’`]\d{2})\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}(?!\d)\s*일?\.?"
+DATE = r"(?<!\d)(?:20\d{2}|['‘’`]\d{2})\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}(?!\d)\s*일?\.?"
 _WEEKDAY = r"(?:\s*[(（][월화수목금토일](?:요일)?[)）])?"
 # 끝 날짜는 연도나 월을 줄여 적기도 한다: '2026.12.1. ~ 12.21.', '2026.12.1.부터 12.21.까지'
-_SPAN = re.compile(rf"(?P<start>{_DATE}){_WEEKDAY}(?P<range>\s*(?:[~∼〜～]|부터)\s*(?P<end>{_DATE}|\d{{1,2}}\s*[-./월]\s*\d{{1,2}}(?!\d))?)?")
+_SPAN = re.compile(rf"(?P<start>{DATE}){_WEEKDAY}(?P<range>\s*(?:[~∼〜～]|부터)\s*(?P<end>{DATE}|\d{{1,2}}\s*[-./월]\s*\d{{1,2}}(?!\d))?)?")
 _FSC_LABEL = re.compile(r"(?:예고\s*기간|의견\s*(?:제출|접수)\s*(?:기간|기한|시한))\s*[:：)\]]?\s*(?=['‘’`2])")
 # '까지' 뒤가 의견 제출로 바로 이어질 때만 마감이다. '…까지 한시 적용하려는 것으로 … 의견'은 시행 기간이다.
 _FSC_SENTENCE = re.compile(
-    rf"(?P<date>{_DATE}){_WEEKDAY}\s*(?:\d{{1,2}}:\d{{2}}\s*)?까지\s*"
+    rf"(?P<date>{DATE}){_WEEKDAY}\s*(?:\d{{1,2}}:\d{{2}}\s*)?까지\s*"
     r"(?:(?:다음|아래|통합입법예고|국민참여입법|금융위원회)[^.]{0,80}?)?의견[^.]{0,80}?제출"
 )
 # 화면에는 날짜 원문만 싣는다. 담당자 연락처가 이어지면 그 앞에서 자른다.
-_CONTACT = re.compile(r"담당|전화|팩스|연락처|이메일|e-?mail|fax|tel|☎|\S+@|\d{2,4}-\d{3,4}-\d{4}", re.I)
+CONTACT = re.compile(r"담당|전화|팩스|연락처|이메일|e-?mail|fax|tel|☎|\S+@|\d{2,4}-\d{3,4}-\d{4}", re.I)
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ class Deadline:
     about: str = ""  # 금감원 예고의 '내용' 항목 원문. 같은 내용의 예고를 묶는 데만 쓰고 화면에 싣지 않는다
 
 
-def _day(text: str, start: date | None = None) -> date | None:
+def day_of_text(text: str, start: date | None = None) -> date | None:
     parts = [int(n) for n in re.findall(r"\d+", text)]
     if len(parts) == 2 and start is not None:
         parts = [start.year + ((parts[0], parts[1]) < (start.month, start.day)), *parts]
@@ -75,15 +75,15 @@ def _day(text: str, start: date | None = None) -> date | None:
 
 def _last_day(match: re.Match[str]) -> date | None:
     """날짜 하나 또는 범위의 끝. 범위인데 끝을 읽지 못하면 None(시작일을 마감으로 쓰지 않는다)."""
-    start = _day(match["start"])
+    start = day_of_text(match["start"])
     if not match["range"]:
         return start
-    return _day(match["end"], start) if match["end"] else None
+    return day_of_text(match["end"], start) if match["end"] else None
 
 
 def _shown(text: str) -> str:
     text = " ".join(text.split())
-    if contact := _CONTACT.search(text):
+    if contact := CONTACT.search(text):
         text = text[:contact.start()]
     return text.strip(" -·,(（")[:60]
 
@@ -105,7 +105,7 @@ def _from_fsc(text: str) -> tuple[date | None, str, str]:
             days.add(None if unclear else _last_day(span))
             raw = raw or span[0]
     for sentence in _FSC_SENTENCE.finditer(text):
-        days.add(_day(sentence["date"]))
+        days.add(day_of_text(sentence["date"]))
         raw = raw or sentence[0]
     if len(days) == 1 and None not in days:
         return days.pop(), _shown(raw), ""
