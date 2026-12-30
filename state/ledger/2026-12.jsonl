@@ -186,3 +186,17 @@
 {"at": "2026-12-30T01:24:19Z", "run": "52653981888", "source": "fss_sanction", "id": "exam:202500176_1", "date": "2026-12-22", "sectors": ["금융투자"], "result": "sent"}
 {"at": "2026-12-30T02:08:50Z", "run": "52660193036", "source": "fss_press", "id": "nttId:250720", "date": "2026-12-30", "sectors": [], "result": "sent"}
 {"at": "2026-12-30T02:23:59Z", "run": "52662285519", "source": "fss_sanction", "id": "exam:202300316_1", "date": "2026-12-22", "sectors": ["보험"], "result": "sent"}
+{"day": "2026-12-30", "source": "fsc_press", "result": "listed"}
+{"day": "2026-12-30", "source": "fsc_legislation", "result": "listed"}
+{"day": "2026-12-30", "source": "fss_press", "result": "listed"}
+{"day": "2026-12-30", "source": "fss_admin_guidance", "result": "listed"}
+{"day": "2026-12-30", "source": "fss_rule_amendment", "result": "listed"}
+{"day": "2026-12-30", "source": "fss_sanction", "result": "listed"}
+{"day": "2026-12-30", "source": "fss_mgmt_notice", "result": "listed"}
+{"day": "2026-12-30", "source": "better_reply", "result": "listed"}
+{"day": "2026-12-30", "source": "pipc_notice", "result": "listed"}
+{"day": "2026-12-30", "source": "pipc_press", "result": "listed"}
+{"day": "2026-12-30", "source": "assembly_bill", "result": "listed"}
+{"at": "2026-12-30T03:09:25Z", "run": "52668374053", "source": "fss_press", "id": "nttId:250723", "date": "2026-12-30", "sectors": ["보험"], "result": "sent"}
+{"at": "2026-12-30T03:09:25Z", "run": "52668374053", "source": "fss_press", "id": "nttId:250722", "date": "2026-12-30", "sectors": ["대부"], "result": "sent"}
+{"at": "2026-12-30T03:09:25Z", "run": "52668374053", "source": "pipc_press", "id": "nttId:12776", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}
