@@ -26,6 +26,7 @@ python -m src.weekly --out weekly.html                # last 7 days by sector + 
 python -m src.digest --out digest.html                # the digest mail due today (last Monday-Sunday, plus last month on the first Monday) as .html and .txt: same for everyone, never filtered by sector; sends nothing, only reads state/ledger/; with GEMINI_API_KEY it opens press releases and shows only phrases found word for word in them; exit 3 when today is not the sending day (`--today` picks one)
 ```
 
+- Never run `python -m src.digest_send` with `DIGEST_AUDIENCE` set in a dev or agent session: it sends real email.
 - Never run `python -m src.main` **without** `--dry-run` in a dev or agent session: it sends real email and mutates `state/seen.json`.
 - Tests must not touch the network; use fixtures under `tests/fixtures/`. `tests/conftest.py` clears `MAIL_TO`/`SUBSCRIPTION_*` from the shell for every test; legacy-pipeline modules opt into the full-send path with `pytestmark = pytest.mark.usefixtures("legacy_delivery")`.
 - When `cloudflare-subscription/` or `google-apps-script/` changes, also run `(cd cloudflare-subscription && npm ci && npm run check && npm test)` and `node --test google-apps-script/test/*.test.mjs` (both offline; CI runs them on every PR).
@@ -72,6 +73,12 @@ python -m src.digest --out digest.html                # the digest mail due toda
 - `SUBSCRIBER_HASH_KEY` is fixed after the first sync; never rotate it silently.
 - `scripts/check_subscription_api.py` performs a real sync (it deactivates subscribers missing from the given `MAIL_TO`). Run it only against staging or with explicit owner approval, never in CI.
 - Nothing deploys the Worker, D1, or Apps Script automatically; deployments and their Secrets are owner-approved manual steps.
+
+### Digest mail (README "주간·월간 정리 메일", plan `all-sector-digest-mail`)
+- Off until the owner turns it on: `python -m src.digest_send` sends only when the repository variable `DIGEST_AUDIENCE` is `owner` and the secret `DIGEST_TO` holds one address. Empty means a file only; any other value fails. Agents never set that variable or secret, never dispatch `digest.yml` while it is set, and never send a test mail.
+- Send at most once a day: the tag `digest-owner/<date>` is created through the REST API right before sending (never with `git push`, which reports success for a second tag on the same commit). Remove it only when surely nobody received the mail; when unsure, keep it and fail.
+- The owner-only stage never calls the subscription API (a sync with part of `MAIL_TO` deactivates everyone else) and never sees `MAIL_TO`.
+- Everyone gets the same mail, never filtered by sector. A sector mark means the original names that sector; quote only words found in the original, and write no sentence about what applies to whom or what anyone must do.
 
 ### Unverified sources
 - `pipc_notice` and `pipc_press` passed live verification only once, on a GitHub-hosted runner (overseas IP, `verify.yml` run 35171956642, 2026-09-17, one sample each); no domestic-IP check exists. Do not describe them as fully verified: state that scope (record: `docs/verification/2026-09-verify-runs.md`), and follow README "PIPC 두 소스" before changing them.

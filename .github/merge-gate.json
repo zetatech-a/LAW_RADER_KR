@@ -21,6 +21,8 @@
   "guarded_paths": [
     "src/notifier.py",
     "src/subscription.py",
+    "src/digest_send.py",
+    "src/digest_days.py",
     "src/state.py",
     "src/main.py",
     "src/config.py",
@@ -39,6 +41,8 @@
     "tests/conftest.py",
     "tests/test_notifier_tls.py",
     "tests/test_subscription*.py",
+    "tests/test_digest_send.py",
+    "tests/test_digest_workflow.py",
     "tests/test_state.py",
     "tests/test_push_state.py",
     "tests/test_carry_over.py",

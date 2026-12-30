@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src import digest, digest_mail, ledger
+from src import digest, digest_days, digest_mail, ledger
 from src.deadlines import Deadline
 from src.digest import Period, Told, last_week, monday_of, send_day
 from src.digest_kinds import ENACTED, NOTICE, OTHER, PLAN, REPLY, SANCTION, kind_of
@@ -62,7 +62,7 @@ def test_a_moved_mail_still_covers_monday_to_sunday():
 
 
 def test_a_year_without_a_holiday_table_warns_and_keeps_monday(caplog):
-    digest._closed.cache_clear()
+    digest_days._closed.cache_clear()
     assert send_day(date(2031, 1, 6)) == date(2031, 1, 6)
     assert "2031년 공휴일 표가 없어" in caplog.text
 
@@ -407,7 +407,7 @@ def test_the_list_is_read_far_enough_back():
 
 
 def test_no_mail_is_sent_and_the_ledger_is_only_read():
-    for name in ("digest", "digest_mail", "digest_kinds"):
+    for name in ("digest", "digest_days", "digest_mail", "digest_kinds"):
         tree = ast.parse((ROOT / f"src/{name}.py").read_text(encoding="utf-8"))
         names = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
         assert not names & {"smtplib", "notifier", "subscription", "state", "send_digest"}
