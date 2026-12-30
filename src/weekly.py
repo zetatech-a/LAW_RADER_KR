@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -25,7 +26,7 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
-from .config import SourceConfig, load_config
+from .config import Config, SourceConfig, load_config
 from .deadlines import NOTICE_DAYS, NOTICE_SOURCES, Deadline, read_deadlines
 from .fetcher import Fetcher
 from .lawlinks import of as law_links
@@ -64,12 +65,15 @@ class SourceWeek:
 
 
 def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit: int,
-                max_pages: int) -> SourceWeek:
-    """기간 안의 글이 더 없을 때까지 목록을 읽는다. 어떤 실패도 밖으로 던지지 않는다."""
+                max_pages: int, since: date | None = None) -> SourceWeek:
+    """기간 안의 글이 더 없을 때까지 목록을 읽는다. 어떤 실패도 밖으로 던지지 않는다.
+
+    ``since`` 를 주면 기본 기간 대신 그날부터의 글을 모은다(src/digest.py 가 쓴다).
+    """
     week = SourceWeek(source.key, source.name)
-    shown_from = today - timedelta(days=DECISION_DAYS.get(source.key, WINDOW_DAYS))
+    shown_from = since or today - timedelta(days=DECISION_DAYS.get(source.key, WINDOW_DAYS))
     is_notice = source.key in NOTICE_SOURCES
-    oldest = today - timedelta(days=NOTICE_DAYS) if is_notice else shown_from
+    oldest = min(shown_from, today - timedelta(days=NOTICE_DAYS)) if is_notice else shown_from
     seen: set[str] = set()
     all_days: list[date] = []
     for page in range(1, max(1, max_pages) + 1):
@@ -94,7 +98,7 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
         week.posts += [p for p, d in dated if d is not None and d >= shown_from]
         if is_notice:
             week.notices += [p for p, d in dated if d is None or d >= oldest]
-        if source.key == ASSEMBLY_SOURCE_KEY:
+        if source.key == ASSEMBLY_SOURCE_KEY and since is None:
             all_days += [d for _, d in dated if d is not None]
             # 의안 목록에는 고정 공지가 없다. 오래된 제안일이 기간 안의 의안보다 위에 있으면 늦게 오른 것이다.
             last = max((i for i, d in enumerate(all_days) if d >= oldest), default=0)
@@ -106,8 +110,8 @@ def read_source(source: SourceConfig, scraper: ListSource, *, today: date, limit
     return week
 
 
-def collect(sources: list[SourceConfig], build, *, today: date, limit: int,
-            max_pages: int) -> list[SourceWeek]:
+def collect(sources: list[SourceConfig], build, *, today: date, limit: int, max_pages: int,
+            since: Callable[[str], date] | None = None) -> list[SourceWeek]:
     """켜진 소스를 차례로 읽는다. ``build(source)`` 가 목록 읽는 객체를 만든다."""
     weeks = []
     for source in sources:
@@ -118,7 +122,8 @@ def collect(sources: list[SourceConfig], build, *, today: date, limit: int,
         except Exception as e:  # noqa: BLE001
             weeks.append(SourceWeek(source.key, source.name, problem=f"목록 수집 실패({type(e).__name__})"))
             continue
-        week = read_source(source, scraper, today=today, limit=limit, max_pages=max_pages)
+        week = read_source(source, scraper, today=today, limit=limit, max_pages=max_pages,
+                           since=since(source.key) if since else None)
         if week.notices:
             week.deadlines = read_deadlines(week.notices, scraper.open_page)
         weeks.append(week)
@@ -297,6 +302,15 @@ def _sectors(value: str) -> tuple[str, ...]:
     return tuple(s for s in SECTORS if s in names)
 
 
+def list_builder(cfg: Config, saved: Path | None) -> Callable[[SourceConfig], ListSource]:
+    """소스마다 목록 읽는 객체를 만드는 함수. ``saved`` 가 있으면 네트워크 대신 그 JSON 을 읽는다."""
+    if saved:
+        rows = json.loads(saved.read_text(encoding="utf-8"))
+        return lambda source: _SavedLists(source, rows.get(source.key, []))
+    fetcher = Fetcher(timeout=cfg.fetch.timeout_sec, delay=cfg.fetch.delay_sec)
+    return lambda source: _LiveLists(source, fetcher)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="한 주 글을 업권별로 묶은 HTML 한 장(메일·state 변경 없음)")
     parser.add_argument("--out", type=Path, required=True, help="만들 HTML 파일")
@@ -309,19 +323,8 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     cfg = load_config(args.config)
-    if args.posts:
-        saved = json.loads(args.posts.read_text(encoding="utf-8"))
-
-        def build(source: SourceConfig) -> ListSource:
-            return _SavedLists(source, saved.get(source.key, []))
-    else:
-        fetcher = Fetcher(timeout=cfg.fetch.timeout_sec, delay=cfg.fetch.delay_sec)
-
-        def build(source: SourceConfig) -> ListSource:
-            return _LiveLists(source, fetcher)
-
     today = args.today or datetime.now(_KST).date()
-    weeks = collect(cfg.sources, build, today=today, limit=cfg.fetch.list_limit,
+    weeks = collect(cfg.sources, list_builder(cfg, args.posts), today=today, limit=cfg.fetch.list_limit,
                     max_pages=cfg.fetch.max_pages)
     args.out.write_text(render(weeks, today, args.sectors), encoding="utf-8")
     received = sum(w.received for w in weeks)

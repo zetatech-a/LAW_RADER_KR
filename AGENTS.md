@@ -23,6 +23,7 @@ python -m src.ledger month                            # this month's sent/skippe
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
 python -m src.weekly --out weekly.html                # last 7 days by sector + open comment deadlines, one HTML page: lists and notice pages (max 30 per source), no email, no state, no AI; `--sectors 대부,저축은행` keeps those sectors plus every post without one
+python -m src.digest week --out week.html             # the digest mail of last Monday-Sunday as week.html and week.txt: same for everyone, never filtered by sector; sends nothing, reads state/ledger/; exit 3 when today is not the sending day (`--today` picks one)
 ```
 
 - Never run `python -m src.main` **without** `--dry-run` in a dev or agent session: it sends real email and mutates `state/seen.json`.
