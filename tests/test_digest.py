@@ -17,7 +17,7 @@ from src.weekly import SourceWeek
 ROOT = Path(__file__).resolve().parents[1]
 SAVED = ROOT / "tests/fixtures/synthetic/weekly_posts.json"
 MONDAY = date(2027, 1, 11)            # 보내는 날. 지난주는 1-4 ~ 1-10
-NAMES = {"fsc_press": "금융위 · 보도자료", "fss_press": "금감원 · 보도자료", "fss_sanction": "금감원 · 검사결과 제재",
+NAMES = {"pipc_press": "개인정보위 · 보도자료", "fss_rule_amendment": "금감원 · 세칙 제·개정 예고", "fsc_press": "금융위 · 보도자료", "fss_press": "금감원 · 보도자료", "fss_sanction": "금감원 · 검사결과 제재",
          "better_reply": "금융규제포털 · 회신사례", "fsc_legislation": "금융위 · 입법예고/규정변경예고",
          "assembly_bill": "의안정보시스템 · 계류의안", "fss_mgmt_notice": "금감원 · 경영유의사항 등 공시"}
 
@@ -222,9 +222,138 @@ def test_a_busy_week_stays_under_the_size_where_gmail_cuts_the_mail():
     ("fsc_press", "새 제도 시행 방안 논의", PLAN),
     ("fsc_press", "금융위원회 인사보도", OTHER),
     ("fsc_press", "가계대출 동향", OTHER),
+    ("pipc_press", "가나다에 과징금 부과 의결", OTHER),
 ])
 def test_kinds_come_from_the_source_and_the_title(key, title, kind):
     assert kind_of(post(key, title, "2027-01-05")) == kind
+
+
+# 2026-12-21~27 에 금융위·금감원·개인정보위가 낸 보도자료의 실제 제목
+@pytest.mark.parametrize("title, kind", [
+    ("새도약기금 대부업권 참여를 확대하여 지원의 사각지대를 해소하겠습니다.", PLAN),
+    ("제6차 「생산적 금융 협의체」 개최 - 지주, 보험, 증권, 정책금융과 ’26년 추진 경과, ’27년 계획 등 논의", PLAN),
+    ("금투산업 모험자본 공급 활성화를 위해 모험자본 의무규제를 합리적으로 개선합니다", PLAN),
+    ("에이전트에 일 맡겨도 내 개인정보는 안전하게 개인정보위, ｢에이전틱 AI 개인정보 처리 안내서｣ 발간", PLAN),
+    ("「개인정보 다크패턴 사례집」 초안 공개 및 의견수렴", PLAN),
+    ("개인정보위, 공공‧민간 CPO와 함께 개인정보 유출 대응체계 강화 나선다", PLAN),
+    ("세계적 수준의 자금세탁방지 체계를 구축하고, 민생침해범죄에 대한 대응 역량을 강화해 나가겠습니다", PLAN),
+    ("소비자 의견을 반영하여 금융상품 비교공시시스템을 개선하겠습니다", PLAN),
+    ("K-IFRS 제1118호 시행에 대비하여 실무 적용지원 자료와 주석공시 사례를 안내합니다.", OTHER),
+    ("’26년 4분기 혁신금융서비스 지정 정기신청 개시", OTHER),
+    ("부실징후기업의 신속하고 효율적인 정상화를 지원하는 워크아웃 제도가 공백기간 없이 운영됩니다.", OTHER),
+    ("27년부터 저축은행, 카드, 캐피탈社도 복지 위기 가구 발굴 함께 나선다", OTHER),
+    ("개인정보위, 안전조치 의무 위반한 델인터내셔널에 6억 3,400만 원 과징금 부과", OTHER),
+    ("공정위‧금융위‧국세청‧금감원, 민생침해 불법행위 공동대응을 위한 MOU 체결", OTHER),
+    ("퇴직공무원 전문성으로 개인정보 지킨 10개월, ‘개인정보 안전 지킴이’ 해단식 개최", OTHER),
+    ("이억원 금융위원장, 포용금융을 확산하는 ‘사람 살리는 금융’ 릴레이 캠페인 동참", OTHER),
+    ("제4회 ‘금융위人상’, 혁신적인 성과에 파격포상", OTHER),
+    ("2026년 D-테스트베드 시상식 및 현장 간담회 개최", OTHER),
+    ("금융위원회 인사보도(금정국장)", OTHER),
+    ("최근 민원사례로 알아보는 생명보험 가입유지시 유의사항", OTHER),
+])
+def test_kinds_of_real_december_titles(title, kind):
+    assert kind_of(post("fsc_press", title, "2026-12-22")) == kind
+
+
+# --- 지난달과 첫 월요일 합본 ------------------------------------------------------
+
+FIRST = date(2027, 2, 1)              # 첫 월요일. 지난달은 1월, 지난주는 1-25 ~ 1-31
+RULE = "업무보고서와 경영공시의 손익 표시 방식을 새 회계기준에 맞추어 고친다. " * 3
+
+
+def monthly(posts, deadlines=(), book=None, today=FIRST):
+    lists = {}
+    for p in posts:
+        lists.setdefault(p.source_key, SourceWeek(p.source_key, p.source_name, True)).posts.append(p)
+    weeks = list(lists.values())
+    weeks[0].deadlines = list(deadlines)
+    return digest.build(weeks, book or told(), today, digest.last_month(today))
+
+
+def test_the_month_comes_with_the_week_that_starts_on_its_first_monday():
+    january = Period(date(2027, 1, 1), date(2027, 1, 31))
+    assert digest.last_month(FIRST) == january
+    assert digest.last_month(date(2027, 3, 2)) == Period(date(2027, 2, 1), date(2027, 2, 28))   # 삼일절로 옮긴 날
+    assert digest.last_month(date(2027, 1, 4)) == Period(date(2026, 12, 1), date(2026, 12, 31))
+    assert digest.last_month(date(2027, 2, 10)) is None
+    months = [digest.last_month(send_day(date(2027, 1, 4) + timedelta(weeks=n))) for n in range(52)]
+    assert [m.start.month for m in months if m] == [12, *range(1, 12)]
+
+
+def test_the_month_is_grouped_and_what_has_no_group_is_only_counted():
+    made = monthly([post("fsc_press", "은행법 개정안 국회 본회의 통과", "2027-01-05"),
+                    post("fsc_press", "은행 건전성 관리 방안", "2027-01-06"),
+                    post("fsc_press", "은행·보험 건전성 관리 방안", "2027-01-04"),
+                    post("fsc_press", "가계대출 동향", "2027-01-07"),
+                    post("fsc_press", "지난해 글 개선", "2026-12-31"),
+                    post("fsc_legislation", "보험업감독규정 규정변경예고", "2027-01-08")])
+    month = made.month
+    assert {k: [e.title for e in v] for k, v in month.groups.items()} == {
+        ENACTED: ["은행법 개정안 국회 본회의 통과"], NOTICE: ["보험업감독규정 규정변경예고"],
+        PLAN: ["은행·보험 건전성 관리 방안", "은행 건전성 관리 방안"]}
+    assert month.counts == [("금융위 · 보도자료", 4), ("금융위 · 입법예고/규정변경예고", 1)]
+    text = digest_mail.text(made)
+    heads = re.findall(r"^(?:■|◆).*", text, re.M)
+    assert heads == ["■ 다가오는 날짜", "◆ 1월 정리", "■ 시행·확정 1건", "■ 의견을 받는 규정 1건", "■ 방안·가이드라인 2건",
+                     "■ 업권별로 다시 보기", "■ 1월에 올라온 글", "◆ 지난주 정리", "■ 지난주 글 전체"]
+    for shown in (text, digest_mail.html(made)):
+        assert "가계대출 동향" not in shown and "지난해 글" not in shown and "금융위 · 보도자료 4건" in shown
+    assert digest_mail.subject(made) == "1월 정리 | 시행·확정 1건, 의견 받는 규정 1건 (지난주 정리 포함)"
+
+
+def test_notices_with_the_same_content_are_one_item_with_every_sector():
+    rules = [post("fss_rule_amendment", f"{name}감독업무시행세칙 예고", "2027-01-12") for name in ("은행업", "보험업", "금융투자업")]
+    ends = (date(2027, 2, 5), date(2027, 2, 8), date(2027, 2, 5))
+    read = [Deadline(p, end, about=about) for p, end, about in zip(rules, ends, (RULE, RULE.replace(" ", "  "), "다른 내용 " * 20))]
+    made = monthly(rules, read)
+    items = made.month.groups[NOTICE]
+    assert [(len(e.posts), e.sectors) for e in items] == [(2, ("은행", "보험")), (1, ("금융투자",))]
+    html, text = digest_mail.html(made), digest_mail.text(made)
+    assert "의견 마감 2. 5.~2. 8." in html and "의견 마감 2. 5.~2. 8." in text
+    assert "같은 내용: " in html and "같은 내용: 보험업감독업무시행세칙 예고" in text
+    assert RULE[:20] not in html                      # 묶는 데만 쓴다
+    unread = monthly(rules, [Deadline(p, None, note="항목을 찾지 못함") for p in rules])
+    assert len(unread.month.groups[NOTICE]) == 3       # 내용을 읽지 못한 예고끼리 묶지 않는다
+
+
+def test_the_real_notice_page_gives_the_text_used_for_grouping():
+    from src.deadlines import read_deadline
+    page = (ROOT / "tests/fixtures/fss_rule/live/lrgSlno_4405.html").read_text(encoding="utf-8")
+    read = read_deadline(post("fss_rule_amendment", "예고", "2026-10-01"), page)
+    assert read.date and len(read.about) >= digest._SAME_CONTENT
+
+
+def test_a_post_is_once_in_the_month_and_once_in_the_week_with_one_date_table():
+    notice = post("fsc_legislation", "보험업감독규정 규정변경예고", "2027-01-26")
+    made = monthly([notice], [Deadline(notice, date(2027, 2, 25))])
+    text = digest_mail.text(made)
+    assert text.count("■ 다가오는 날짜") == 1 and "2. 25. 의견 마감" in text      # 합본은 한 달 앞까지 본다
+    before, month, week = re.split(r"◆ ", text)
+    assert month.count(notice.url) == 1
+    assert week.split("■ 지난주 글 전체")[1].count(notice.url) == 1
+
+
+def test_replies_of_the_month_come_by_the_day_they_were_told():
+    reply = post("better_reply", "[비조치의견서] 은행 문의", "2026-12-20")
+    book = told((reply, "2027-01-08", "10:07"))
+    made = monthly([reply], book=book)
+    assert "■ 회신 사례 1건" in digest_mail.text(made) and "법적 구속력이 없습니다" in digest_mail.html(made)
+    assert "회신일 12. 20." in digest_mail.text(made)
+
+
+def test_a_told_post_of_the_month_that_is_gone_is_counted():
+    here, gone = post("fsc_press", "있는 글", "2027-01-05"), post("fsc_press", "지워진 글", "2027-01-06")
+    made = monthly([here], book=told((here, "2027-01-05", "10:07"), (gone, "2027-01-06", "10:07")))
+    assert (made.month.lost, made.lost) == (1, 0)
+    assert "지난달에 알린 글 가운데 1건도" in digest_mail.text(made)
+
+
+def test_a_busy_month_with_its_last_week_stays_under_the_gmail_limit():
+    # 12월처럼 보도자료 170건. 다섯 가운데 둘은 규정·방안이고 업권 이름이 있다.
+    posts = [post("fss_press" if n % 2 else "fsc_press",
+                  f"{'은행권' if n % 5 < 2 else '금융'} 제{n}차 금융시장 안정과 소비자 보호를 위한 제도 {'개선 방안' if n % 5 < 2 else '운영 결과'} 발표",
+                  f"2027-01-{n % 31 + 1:02d}") for n in range(170)]
+    assert len(digest_mail.html(monthly(posts)).encode()) < 102_000
 
 
 # --- 명령 --------------------------------------------------------------------
@@ -246,6 +375,24 @@ def test_the_command_writes_both_parts_and_fails_when_too_few_sources_answer(tmp
     assert "은행 가계대출 관리 방안" in out.read_text(encoding="utf-8")
     code, _ = _run(tmp_path, {k: saved[k] for k in list(saved)[:7]})
     assert code == 1 and "보내지 않아야 합니다" in capsys.readouterr().out
+
+
+def test_without_a_word_the_first_monday_takes_the_month_too_and_reads_deeper(tmp_path, monkeypatch):
+    asked = {}
+
+    def lists(sources, build, *, today, limit, max_pages, since):
+        asked.update(pages=max_pages, since=since("fsc_press"))
+        return [SourceWeek("fsc_press", "금융위 · 보도자료", True)]
+
+    monkeypatch.setattr(digest, "collect", lists)
+    base = ["--config", str(ROOT / "config.yaml"), "--ledger", str(tmp_path), "--out", str(tmp_path / "d.html")]
+    assert digest.main([*base, "--today", "2027-02-01"]) == 0
+    assert asked == {"pages": digest.MONTH_PAGES, "since": date(2026, 12, 25)}
+    assert "1월 정리와 지난주 정리" in (tmp_path / "d.html").read_text(encoding="utf-8")
+    assert digest.main(["week", *base, "--today", "2027-02-01"]) == 0
+    assert asked == {"pages": 10, "since": date(2027, 1, 18)}
+    assert digest.main([*base, "--today", "2027-02-10"]) == 0
+    assert "1월 정리" not in (tmp_path / "d.html").read_text(encoding="utf-8")
 
 
 def test_on_another_day_nothing_is_written(tmp_path):

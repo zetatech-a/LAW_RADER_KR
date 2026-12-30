@@ -58,6 +58,7 @@ class Deadline:
     date: date | None
     raw: str = ""    # 페이지에 적힌 그대로
     note: str = ""   # 날짜를 읽지 못한 이유
+    about: str = ""  # 금감원 예고의 '내용' 항목 원문. 같은 내용의 예고를 묶는 데만 쓰고 화면에 싣지 않는다
 
 
 def _day(text: str, start: date | None = None) -> date | None:
@@ -113,8 +114,11 @@ def _from_fsc(text: str) -> tuple[date | None, str, str]:
 
 def read_deadline(post: Post, html: str) -> Deadline:
     soup = BeautifulSoup(html, "lxml")
+    about = ""
     if extract := _FSS_EXTRACTORS.get(post.source_key):
-        value = next((v for title, v in extract(soup).sections if title.startswith("의견제출시한")), "")
+        sections = extract(soup).sections
+        value = next((v for title, v in sections if title.startswith("의견제출시한")), "")
+        about = " ".join(next((v for title, v in sections if title.endswith("내용")), "").split())
         day, raw, note = _from_value(value) if value else (None, "", "의견제출시한 항목을 찾지 못함")
     else:
         for tag in soup(["script", "style"]):
@@ -123,8 +127,8 @@ def read_deadline(post: Post, html: str) -> Deadline:
         day, raw, note = _from_fsc(" ".join(page.get_text(" ").split()))
     posted = parse_post_date(post.date)
     if day and posted and day < posted:
-        return Deadline(post, None, raw, "마감이 게시일보다 앞섬")
-    return Deadline(post, day, raw, note)
+        return Deadline(post, None, raw, "마감이 게시일보다 앞섬", about)
+    return Deadline(post, day, raw, note, about)
 
 
 def read_deadlines(posts: list[Post], open_page: Callable[[Post], str]) -> list[Deadline]:
