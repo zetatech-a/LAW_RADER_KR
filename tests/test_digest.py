@@ -152,14 +152,14 @@ def test_the_order_is_dates_then_changes_then_every_post_by_sector():
                 deadlines=[Deadline(notice, date(2027, 1, 20)), Deadline(notice, date(2027, 2, 20))])
     text = digest_mail.text(made)
     heads = re.findall(r"^(?:■|\[).*", text, re.M)
-    assert heads == ["■ 다가오는 날짜", "■ 업권 이름이 적힌 규정·방안 3건", "■ 지난주 글 전체", "[은행] 3", "[저축은행] 1",
+    assert heads == ["■ 다가오는 날짜", "■ 규정·방안 3건", "■ 지난주 글 전체", "[은행] 3", "[저축은행] 1",
                      "[보험] 2", "[업권 이름이 없는 글] 1"]
     picked = text.split("■")[2]
     assert picked.index("은행·보험·저축은행") < picked.index("은행 대출 관리 방안")   # 여러 업권이 먼저
     assert "은행 통계 공표" not in picked
     assert "1. 20. 의견 마감" in text and "그 뒤에 마감하는 예고가 1건 더" in text
     html = digest_mail.html(made)
-    assert html.index("다가오는 날짜") < html.index("업권 이름이 적힌") < html.index("지난주 글 전체")
+    assert html.index("다가오는 날짜") < html.index("규정·방안 3건") < html.index("지난주 글 전체")
     for title in ("설명회", "은행 통계 공표", "보험업감독규정 규정변경예고"):
         assert title in html and title in text
 

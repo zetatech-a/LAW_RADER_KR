@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
-from .digest_kinds import ENACTED, NOTICE, PLAN, SANCTION, SANCTION_SOURCES, kind_of
+from .digest_kinds import ENACTED, NOTICE, PLAN, SANCTION, SANCTION_SOURCES
 from .models import Post
+from .notifier import _AI_NOTICE as AI_NOTICE
 from .sectors import SECTORS, sectors_of
 
 if TYPE_CHECKING:
-    from .deadlines import Deadline
     from .digest import Digest, Entry, Month
 
 _FONT = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Roboto,Arial,sans-serif"
@@ -26,7 +26,7 @@ _WEEKDAYS = "월화수목금토일"
 _SHORT = {"대부": "대부", "은행": "은행", "저축은행": "저축", "상호금융": "상호", "보험": "보험", "금융투자": "금투",
           "여신전문": "여전", "온라인투자연계금융": "온투", "전자금융": "전금", "가상자산": "가상"}
 _NO_SECTOR = "업권 이름이 없는 글"
-_LEGEND = ("색이 있는 칸은 제목에 그 업권의 이름이 적혀 있다는 뜻입니다. 색이 없다고 적용되지 않는다는 뜻은 아닙니다.")
+_LEGEND = ("색이 있는 칸은 제목이나 본문의 대상 문구에 그 업권의 이름이 적혀 있다는 뜻입니다. 색이 없다고 적용되지 않는다는 뜻은 아닙니다.")
 _FOOTER = ("금융위원회·금융감독원·금융규제포털·개인정보보호위원회·의안정보시스템의 게시물을 모아 정리한 메일입니다. "
            "법률 자문이나 해석이 아니며, 판단하시기 전에 원문을 확인하세요.")
 _MUTED = "color:#64748b;font-size:12px"
@@ -65,9 +65,9 @@ def _link(text: str, url: str) -> str:
 # --- 담을 것을 나누기 (HTML 과 글자 본문이 같이 쓴다) --------------------------------
 
 def changes(digest: Digest) -> list[Entry]:
-    """업권 이름이 적힌 규정·방안. 여러 업권이 적힌 것부터."""
+    """규정·방안 가운데 업권의 이름이나 대상을 적은 문구가 있는 것. 여러 업권이 적힌 것부터."""
     found = [e for e in digest.entries
-             if kind_of(e.posts[0]) in (NOTICE, ENACTED, PLAN) and set(e.sectors) & set(_SHORT)]
+             if e.kind in (NOTICE, ENACTED, PLAN) and (set(e.sectors) & set(_SHORT) or e.phrases.target)]
     return sorted(found, key=lambda e: -len(e.sectors))
 
 
@@ -82,7 +82,7 @@ def by_sector(entries: Iterable[Entry]) -> list[tuple[str, list[Entry]]]:
 
 def _split_sanctions(entries: list[Entry]) -> tuple[list[Entry], list[tuple[str, list[Post]]]]:
     """제재와 공시는 제목이 회사 이름뿐이라 소스마다 한 줄로 모은다."""
-    rest = [e for e in entries if kind_of(e.posts[0]) != SANCTION]
+    rest = [e for e in entries if e.kind != SANCTION]
     lines = [(label, [e.posts[0] for e in entries if e.posts[0].source_key == key])
              for key, label in SANCTION_SOURCES.items()]
     return rest, [(label, posts) for label, posts in lines if posts]
@@ -117,6 +117,10 @@ def _span(digest: Digest) -> str:
 
 def _week_line(digest: Digest) -> str:
     return f"{_span(digest)} · {_count(digest)}"
+
+
+def _footer(digest: Digest) -> str:
+    return f"{_FOOTER} {AI_NOTICE}" if _has_gist(digest) else _FOOTER
 
 
 def _deadline_note(digest: Digest) -> str:
@@ -192,9 +196,28 @@ def _same_content(entry: Entry) -> tuple[Post, ...]:
     return tuple(p for p in entry.posts[1:] if p.source_key == entry.posts[0].source_key)
 
 
+def _said(entry: Entry) -> list[tuple[str, str]]:
+    """본문에서 확인한 문구와 AI 요약. (이름, 글) 순서대로."""
+    said = entry.phrases
+    quotes = [(name, f"“{words}”") for name, words in (("원문 표기", said.target), ("시점", said.when)) if words]
+    return quotes + ([("AI 요약", said.gist)] if said.gist else [])
+
+
+def _said_html(entry: Entry) -> str:
+    return "".join(f'<div style="font-size:13px"><span style="color:#64748b">{name}</span> {escape(words)}</div>'
+                   for name, words in _said(entry))
+
+
+def _has_gist(digest: Digest) -> bool:
+    """AI 문장이 실제로 실리는지. 업권별 글 전체에는 싣지 않는다."""
+    shown = [*changes(digest), *(e for es in (digest.month.groups.values() if digest.month else ()) for e in es)]
+    return any(e.phrases.gist for e in shown)
+
+
 def _item(entry: Entry, *, strip: bool = False) -> str:
     return (f'<li style="margin:0 0 9px">{_link(entry.title, entry.posts[0].url)}{_strip(entry.sectors) if strip else ""}'
-                        + (f'<div style="{_MUTED}">같은 내용: {", ".join(_link(p.title, p.url) for p in same)}</div>'
+                        + (_said_html(entry) if strip else "")
+            + (f'<div style="{_MUTED}">같은 내용: {", ".join(_link(p.title, p.url) for p in same)}</div>'
                if (same := _same_content(entry)) else "")
             + f'<div style="{_MUTED}">{_sources(entry)}</div></li>')
 
@@ -208,14 +231,25 @@ def _ul(items: Iterable[str]) -> str:
     return f'<ul style="margin:0;padding-left:18px">{"".join(items)}</ul>'
 
 
-def _deadline_rows(found: list[Deadline]) -> str:
+def _ahead(digest: Digest) -> list[tuple[date | None, str, Post, str]]:
+    """다가오는 날짜: (날, 무슨 날, 글, 덧붙일 말). 가까운 순서이고 날짜를 못 읽은 예고는 맨 뒤다."""
+    rows: list[tuple[date | None, str, Post, str]] = [
+        *((d.date, "의견 마감", d.post, ", ".join(sectors_of(d.post))) for d in digest.deadlines),
+        *((day, "시행·시작", e.posts[0], f"“{e.phrases.when}”") for day, e in digest.starts)]
+    rows.sort(key=lambda r: r[0] or date.max)
+    return rows + [(None, "의견 마감", d.post, ", ".join(sectors_of(d.post))) for d in digest.unread_deadlines]
+
+
+def _date_rows(digest: Digest) -> str:
     rows = []
-    for d in found:
-        meta = " · ".join(escape(x) for x in (d.post.source_name, ", ".join(sectors_of(d.post))) if x)
-        day = f"{_day(d.date)}({_WEEKDAYS[d.date.weekday()]})" if d.date else "확인 필요"
+    for on, what, post, more in _ahead(digest):
+        meta = " · ".join(escape(x) for x in (post.source_name, more) if x)
+        day = f"{_day(on)}({_WEEKDAYS[on.weekday()]})" if on else "확인 필요"
         rows.append('<tr><td style="padding:6px 10px 6px 0;vertical-align:top;white-space:nowrap;font-weight:700">'
-                    f'{day}</td><td style="padding:6px 0">의견 마감 · {_link(d.post.title, d.post.url)}'
+                    f'{day}</td><td style="padding:6px 0">{what} · {_link(post.title, post.url)}'
                     f'<div style="{_MUTED}">{meta}</div></td></tr>')
+    if not rows:
+        return ""
     return f'<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">{"".join(rows)}</table>'
 
 
@@ -244,15 +278,14 @@ def html(digest: Digest) -> str:
                     "다 읽지 못한 목록이 있어 빠진 글이 있을 수 있습니다.<br>"
                     + "<br>".join(f"{escape(name)}: {escape(why)}" for name, why in digest.problems) + "</div>")
     body.append(_h("다가오는 날짜"))
-    found = digest.deadlines + digest.unread_deadlines
-    body.append(_deadline_rows(found) if found else _p(_NOTHING_AHEAD))
+    body.append(_date_rows(digest) or _p(_NOTHING_AHEAD))
     if note := _deadline_note(digest):
         body.append(_p(note))
     if digest.month:
         body += _month_html(digest.month)
         body += ['<h2 style="margin:28px 0 0;padding-top:14px;border-top:2px solid #0f172a;font-size:18px">지난주 정리</h2>', _p(_week_line(digest))]
     if picked := changes(digest):
-        body += [_h(f"업권 이름이 적힌 규정·방안 {len(picked)}건"), _p(_LEGEND), _ul(_item(e, strip=True) for e in picked)]
+        body += [_h(f"규정·방안 {len(picked)}건"), _p(_LEGEND), _ul(_item(e, strip=True) for e in picked)]
     body.append(_h("지난주 글 전체"))
     body.append(_p("한 글에 여러 업권이 적혀 있으면 업권마다 되풀이해 싣습니다."))
     for name, entries in by_sector(digest.entries):
@@ -268,7 +301,7 @@ def html(digest: Digest) -> str:
             f'<div style="margin:4px 0 0;font-size:13px;color:#cbd5e1">{escape(_month_span(digest.month) if digest.month else _week_line(digest))}</div></td></tr>'
             '<tr><td style="padding:16px 22px;background:#fff;color:#0f172a;font-size:14px;line-height:1.55">'
             f'{"".join(body)}</td></tr><tr><td style="padding:14px 22px;background:#f8fafc;{_MUTED};line-height:1.6">'
-            f"{escape(_FOOTER)}</td></tr></table></div>\n")
+            f"{escape(_footer(digest))}</td></tr></table></div>\n")
 
 
 # --- 글자 본문 ------------------------------------------------------------------
@@ -287,6 +320,7 @@ def _month_text(month: Month) -> list[str]:
         for entry in entries:
             first, *links = _text_item(entry)
             lines += [first, *([f"  업권: {', '.join(entry.sectors)}"] if entry.sectors else []),
+                      *(f"  {n}: {w}" for n, w in _said(entry)),
                       *([f"  {when}"] if (when := _entry_deadline(entry)) else []), *links]
     if month.replies:
         lines += ["", f"■ 회신 사례 {len(month.replies)}건", _REPLY_NOTE]
@@ -302,19 +336,20 @@ def text(digest: Digest) -> str:
     if digest.problems:
         lines += ["다 읽지 못한 목록이 있어 빠진 글이 있을 수 있습니다.", *(f"- {n}: {w}" for n, w in digest.problems), ""]
     lines.append("■ 다가오는 날짜")
-    for d in digest.deadlines + digest.unread_deadlines:
-        lines += [f"- {_day(d.date) or '확인 필요'} 의견 마감: {d.post.title}", f"  {d.post.url}"]
-    if not digest.deadlines and not digest.unread_deadlines:
+    ahead = _ahead(digest)
+    for on, what, post, _ in ahead:
+        lines += [f"- {_day(on) or '확인 필요'} {what}: {post.title}", f"  {post.url}"]
+    if not ahead:
         lines.append(_NOTHING_AHEAD)
     if note := _deadline_note(digest):
         lines.append(note)
     if digest.month:
         lines += [*_month_text(digest.month), "", "◆ 지난주 정리", _week_line(digest)]
     if picked := changes(digest):
-        lines += ["", f"■ 업권 이름이 적힌 규정·방안 {len(picked)}건"]
+        lines += ["", f"■ 규정·방안 {len(picked)}건"]
         for entry in picked:
             first, *links = _text_item(entry)
-            lines += [first, f"  업권: {', '.join(entry.sectors)}", *links]
+            lines += [first, f"  업권: {', '.join(entry.sectors)}", *(f"  {n}: {w}" for n, w in _said(entry)), *links]
     lines += ["", "■ 지난주 글 전체"]
     for name, entries in by_sector(digest.entries):
         rest, sanctions = _split_sanctions(entries)
@@ -324,4 +359,4 @@ def text(digest: Digest) -> str:
         for label, posts in sanctions:
             for post in posts:
                 lines += [f"- {label}: {post.title}" + (f" ({w})" if (w := _when(post)) else ""), f"  {post.url}"]
-    return "\n".join([*lines, "", *_notes(digest), "", _FOOTER]) + "\n"
+    return "\n".join([*lines, "", *_notes(digest), "", _footer(digest)]) + "\n"

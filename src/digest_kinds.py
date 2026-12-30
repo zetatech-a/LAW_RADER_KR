@@ -1,4 +1,4 @@
-"""정리 메일에서 글을 나누는 기준: 소스와 제목의 정해 둔 낱말만 본다(AI·네트워크 없음).
+"""정리 메일에서 글을 나누는 기준: 소스와 제목의 정해 둔 낱말을 본다(AI·네트워크 없음).
 
 낱말이 없으면 '그 밖'이다. 틀리게 나누느니 나누지 않는 쪽을 고른다. 제목만 보므로 규정의 상태를
 판단한 것이 아니다. 확정됐는지는 원문에서 확인해야 한다.
@@ -33,12 +33,19 @@ _PLAN = re.compile(
 _ASIDE = re.compile(r"인사|동정|채용|시상식|캠페인|행사|기념|포상|봉사|해단식|개소식?\b|과징금|과태료")
 
 
-def kind_of(post: Post) -> str:
+def is_aside(post: Post) -> bool:
+    return bool(_ASIDE.search(" ".join(post.title.split())))
+
+
+def kind_of(post: Post, confirmed: str = "") -> str:
+    """``confirmed`` 는 본문의 문구로 확인된 종류(src/phrases.py). 소스로 정해진 종류보다는 뒤다."""
     if kind := _BY_SOURCE.get(post.source_key):
         return kind
     title = " ".join(post.title.split())
-    if _ASIDE.search(title):
+    if is_aside(post):
         return OTHER
+    if confirmed:
+        return confirmed
     if _ENACTED.search(title):
         return ENACTED
     return PLAN if _PLAN.search(title) else OTHER

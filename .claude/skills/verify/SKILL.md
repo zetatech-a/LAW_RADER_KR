@@ -37,7 +37,7 @@ Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` 
 
 ## The digest mail of last week and last month
 
-Reaches: `src/digest.py` (sending day, which week a post belongs to), `src/digest_kinds.py`, `src/digest_mail.py`. Sends nothing; an empty ledger folder stands in for `state/ledger/`.
+Reaches: `src/digest.py` (sending day, which week a post belongs to), `src/digest_kinds.py`, `src/digest_mail.py`. Run it without `GEMINI_API_KEY`; the phrases of `src/phrases.py` are covered by `tests/test_phrases.py`. Sends nothing; an empty ledger folder stands in for `state/ledger/`.
 
 ```bash
 D=$(mktemp -d)
@@ -48,7 +48,7 @@ grep -E "^(■|◆)" "$D/month.txt"
 python -m src.digest week --today 2026-12-29 --out "$D/no.html"; echo "exit=$?"   # not a sending day
 ```
 
-Good: `지난주 정리 12. 21.~27. | 새 글 5건`, `exit=0`; the text has two dates ahead, `업권 이름이 적힌 규정·방안 2건`, every post under its sector, `업권 이름이 없는 글`, and no sentence about what a sector must do; the first Monday gives `12월 정리와 지난주 정리` with the groups `시행·확정`, `의견을 받는 규정`, `방안·가이드라인` before `◆ 지난주 정리` and one date table; the last run prints the sending day and `exit=3`. Open `week.html` in a browser: it has no `<style>`, so it looks the same in a mail program.
+Good: `지난주 정리 12. 21.~27. | 새 글 5건`, `exit=0`; the text has two dates ahead, `규정·방안 2건`, every post under its sector, `업권 이름이 없는 글`, and no sentence about what a sector must do; the first Monday gives `12월 정리와 지난주 정리` with the groups `시행·확정`, `의견을 받는 규정`, `방안·가이드라인` before `◆ 지난주 정리` and one date table; the last run prints the sending day and `exit=3`. Open `week.html` in a browser: it has no `<style>`, so it looks the same in a mail program.
 
 ## Law names on a card
 
