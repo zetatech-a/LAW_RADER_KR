@@ -78,6 +78,16 @@ jobs:
           python scripts/verify_sources.py --only "$ONLY" \
             --assembly-sample "${SAMPLE:-3}" | tee verify_report.txt
 
+      # 본문에서 읽은 업권을 실제 보도자료로 잰다(계획 sectors-from-body U1). 판정에는 쓰지 않으므로
+      # 실패해도 job 결과를 바꾸지 않는다. 비밀값이 필요 없다.
+      - name: Read sectors from press bodies
+        id: readsectors
+        if: ${{ env.CAPTURE_MODE == 'off' && !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          python scripts/read_sectors.py --days 8 --only fss_press,fsc_press | tee sectors_report.txt
+
       # ── 주 진단: 브라우저가 실제로 보내는 XHR 캡처 ──────────────────────────
       #
       # 초기 HTML 에는 제안이유가 없고 심사정보 탭을 JS 가 채운다. requests 로는 그
@@ -273,6 +283,7 @@ jobs:
           name: verify-results
           path: |
             verify_report.txt
+            sectors_report.txt
             network_capture_report.txt
             capture_report.txt
             capture_pending_report.txt

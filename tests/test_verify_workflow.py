@@ -507,3 +507,10 @@ def test_capture_and_pending_steps_skip_on_empty_inputs(by_id):
         assert "env.CAPTURE_MODE == 'on'" in by_id[sid]["if"]
     for sid in ("capturepending", "pendingcheck"):
         assert "inputs.pending_bill_id != ''" in by_id[sid]["if"]
+
+
+def test_reading_sectors_is_a_measurement_without_secrets_or_a_gate(by_id, raw):
+    step = by_id["readsectors"]
+    assert step["continue-on-error"] is True and "env" not in step
+    assert "scripts/read_sectors.py" in step["run"] and "src.main" not in step["run"]
+    assert "steps.readsectors" not in raw
