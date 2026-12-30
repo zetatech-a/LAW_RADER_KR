@@ -1,6 +1,7 @@
-"""지난주 글을 정리한 메일 한 통을 파일로 만든다(메일을 보내지 않는다).
+"""지난주(와 지난달) 글을 정리한 메일 한 통을 파일로 만든다(메일을 보내지 않는다).
 
-    python -m src.digest week --out week.html                 # 보내는 날에만 만든다
+    python -m src.digest --out digest.html                    # 오늘 보낼 메일. 첫 월요일이면 지난달까지 한 통
+    python -m src.digest week --out week.html                 # 지난주만. 둘 다 보내는 날에만 만든다
     python -m src.digest week --out week.html --today 2027-01-11
     python -m src.digest week --out week.html --posts 저장한목록.json --today 2026-12-28   # 네트워크 없이
 
@@ -29,6 +30,7 @@ from . import digest_mail, ledger
 from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
 from .config import load_config
 from .deadlines import Deadline
+from .digest_kinds import ENACTED, NOTICE, PLAN, REPLY, kind_of
 from .models import ASSEMBLY_SOURCE_KEY, Post
 from .sectors import SECTORS, sectors_of
 from .weekly import MIN_SOURCES, SourceWeek, collect, list_builder
@@ -37,6 +39,7 @@ log = logging.getLogger(__name__)
 
 KST = timezone(timedelta(hours=9))
 NOT_TODAY = 3
+GMAIL_CLIP = 102_000
 
 # 월요일이 쉬는 날이면 다음 영업일에 보낸다. 그 판단에 필요한 날만 둔다(월요일과 이어지는 평일).
 # 근거: 「관공서의 공휴일에 관한 규정」 제2조·제3조(시행 2026-05-11), 2027년 월력요항. 해마다 더한다.
@@ -57,6 +60,9 @@ _OLD_POSTS = frozenset({ledger.REASON_BACKLOG, ledger.REASON_ASSEMBLY})
 _LOOK_BACK_DAYS = 7     # 늦게 오른 글을 찾으려고 기간보다 앞서 읽는 날수
 _BILL_LOOK_BACK_DAYS = 14
 AHEAD_DAYS = 14         # '다가오는 날짜'에 싣는 범위
+MONTH_AHEAD_DAYS = 31
+MONTH_PAGES = 40        # 지난달 1일까지 읽을 때의 쪽 수 상한. 금감원 보도자료가 한 달에 100건쯤이다
+_SAME_CONTENT = 60      # 내용 항목이 이보다 짧으면 같아도 묶지 않는다
 
 
 @dataclass(frozen=True)
@@ -70,9 +76,10 @@ class Period:
 
 @dataclass(frozen=True)
 class Entry:
-    """메일의 한 항목. 두 기관이 함께 낸 글은 하나로 묶고 링크를 둘 단다."""
+    """메일의 한 항목. 두 기관이 함께 낸 글과 내용이 같은 예고는 하나로 묶는다."""
 
     posts: tuple[Post, ...]
+    deadlines: tuple[Deadline, ...] = ()   # 예고일 때만
 
     @property
     def title(self) -> str:
@@ -82,6 +89,17 @@ class Entry:
     def sectors(self) -> tuple[str, ...]:
         found = {s for p in self.posts for s in sectors_of(p)}
         return tuple(s for s in SECTORS if s in found)
+
+
+@dataclass
+class Month:
+    """지난달 정리. 글을 모두 늘어놓지 않고 종류마다 모은다."""
+
+    period: Period
+    groups: dict[str, list[Entry]]             # 종류 -> 항목(업권이 많이 적힌 것부터)
+    replies: list[Post]
+    counts: list[tuple[str, int]]              # 소스 이름, 지난달 글 수
+    lost: int = 0
 
 
 @dataclass
@@ -101,6 +119,11 @@ class Digest:
     received: int = 0
     sources: int = 0
     problems: list[tuple[str, str]] = field(default_factory=list)
+    month: Month | None = None
+
+    @property
+    def ahead_days(self) -> int:
+        return MONTH_AHEAD_DAYS if self.month else AHEAD_DAYS
 
     @property
     def complete_enough(self) -> bool:
@@ -131,6 +154,15 @@ def send_day(monday: date) -> date:
 def last_week(day: date) -> Period:
     monday = monday_of(day)
     return Period(monday - timedelta(days=7), monday - timedelta(days=1))
+
+
+def last_month(day: date) -> Period | None:
+    """그 주가 이번 달의 첫 월요일로 시작하면 지난달, 아니면 None."""
+    monday = monday_of(day)
+    if monday.day > 7:
+        return None
+    end = monday.replace(day=1) - timedelta(days=1)
+    return Period(end.replace(day=1), end)
 
 
 # --- 어느 주의 글인가 -----------------------------------------------------------
@@ -199,6 +231,16 @@ def group(posts: Iterable[Post]) -> list[Entry]:
     return sorted(entries, key=lambda e: (-(parse_post_date(e.posts[0].date) or date.min).toordinal(), e.title))
 
 
+def group_notices(posts: Iterable[Post], found: dict[tuple[str, str], Deadline]) -> list[Entry]:
+    """내용 항목이 글자까지 같은 예고를 묶는다(업권마다 따로 내는 시행세칙이 그렇다)."""
+    same: dict[object, list[Post]] = {}
+    for post in posts:
+        read = found.get((post.source_key, post.post_id))
+        about = re.sub(r"\s+", "", read.about) if read else ""
+        same.setdefault(about if len(about) >= _SAME_CONTENT else (post.source_key, post.post_id), []).append(post)
+    return [Entry(tuple(v), tuple(found[k] for p in v if (k := (p.source_key, p.post_id)) in found)) for v in same.values()]
+
+
 def read_from(period: Period, today: date):
     """소스마다 목록을 어디까지 거슬러 읽을지."""
     def since(key: str) -> date:
@@ -208,11 +250,25 @@ def read_from(period: Period, today: date):
     return since
 
 
-def build(lists: list[SourceWeek], told: Told, today: date) -> Digest:
+def _month(period: Period, chosen: dict[tuple[str, str], Post], found: dict[tuple[str, str], Deadline],
+           lists: list[SourceWeek]) -> Month:
+    by_kind: dict[str, list[Post]] = {}
+    for post in chosen.values():
+        by_kind.setdefault(kind_of(post), []).append(post)
+    groups = {ENACTED: group(by_kind.get(ENACTED, [])), NOTICE: group_notices(by_kind.get(NOTICE, []), found),
+              PLAN: group(by_kind.get(PLAN, []))}
+    for entries in groups.values():
+        entries.sort(key=lambda e: -len(e.sectors))
+    replies = sorted(by_kind.get(REPLY, []), key=lambda p: p.date, reverse=True)
+    counts = [(w.name, sum(key == w.key for key, _ in chosen)) for w in lists if w.received]
+    return Month(period, groups, replies, counts)
+
+
+def build(lists: list[SourceWeek], told: Told, today: date, month: Period | None = None) -> Digest:
     period = last_week(today)
     digest = Digest(today, period, received=sum(w.received for w in lists), sources=len(lists),
                     problems=[(w.name, w.problem) for w in lists if w.problem])
-    if told.began is None or period.start < told.began:
+    if told.began is None or min(period.start, month.start if month else period.start) < told.began:
         digest.no_ledger_before = told.began or today
 
     posts: dict[tuple[str, str], Post] = {}
@@ -222,15 +278,23 @@ def build(lists: list[SourceWeek], told: Told, today: date) -> Digest:
             posts.setdefault((post.source_key, post.post_id), post)
     chosen = {k: p for k, p in posts.items() if told.day_of(*k, p.date) in period}
     received = {w.key for w in lists if w.received}
-    digest.lost = sum(key not in posts and key[0] in received for key in told.in_period(period))
+
+    def lost(span: Period) -> int:
+        return sum(key not in posts and key[0] in received for key in told.in_period(span))
+
+    digest.lost = lost(period)
 
     bills = [p for p in chosen.values() if p.source_key == ASSEMBLY_SOURCE_KEY and not sectors_of(p)]
     digest.bills_without_sector = len(bills)
     digest.entries = group(p for p in chosen.values() if p not in bills)
 
     found = [d for w in lists for d in w.deadlines]
+    if month:
+        in_month = {k: p for k, p in posts.items() if told.day_of(*k, p.date) in month}
+        digest.month = _month(month, in_month, {(d.post.source_key, d.post.post_id): d for d in found}, lists)
+        digest.month.lost = lost(month)
     ahead = sorted((d for d in found if d.date and d.date >= today), key=lambda d: (d.date, d.post.title))
-    digest.deadlines = [d for d in ahead if d.date and d.date <= today + timedelta(days=AHEAD_DAYS)]
+    digest.deadlines = [d for d in ahead if d.date and d.date <= today + timedelta(days=digest.ahead_days)]
     digest.later_deadlines = len(ahead) - len(digest.deadlines)
     digest.unread_deadlines = [d for d in found if d.date is None and (d.post.source_key, d.post.post_id) in chosen]
     return digest
@@ -239,8 +303,8 @@ def build(lists: list[SourceWeek], told: Told, today: date) -> Digest:
 # --- 실행 ---------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="지난주 정리 메일을 파일로 만든다(메일을 보내지 않음)")
-    parser.add_argument("what", choices=("week",), help="week: 지난주 월~일")
+    parser = argparse.ArgumentParser(description="지난주·지난달 정리 메일을 파일로 만든다(메일을 보내지 않음)")
+    parser.add_argument("what", nargs="?", choices=("week",), help="week: 지난주만. 없으면 첫 월요일에 지난달까지")
     parser.add_argument("--out", type=Path, required=True, help="만들 HTML 파일. 옆에 같은 이름의 .txt 도 쓴다")
     parser.add_argument("--config", default="config.yaml")
     parser.add_argument("--ledger", type=Path, default=Path("state") / ledger.DIRNAME, help="발송 장부 폴더(읽기만 함)")
@@ -256,11 +320,16 @@ def main(argv: list[str] | None = None) -> int:
         return NOT_TODAY
 
     cfg = load_config(args.config)
+    week, month = last_week(today), None if args.what == "week" else last_month(today)
+    reach = Period(min(week.start, month.start), week.end) if month else week
     lists = collect(cfg.sources, list_builder(cfg, args.posts), today=today, limit=cfg.fetch.list_limit,
-                    max_pages=cfg.fetch.max_pages, since=read_from(last_week(today), today))
-    digest = build(lists, Told.read(args.ledger), today)
+                    max_pages=MONTH_PAGES if month else cfg.fetch.max_pages, since=read_from(reach, today))
+    digest = build(lists, Told.read(args.ledger), today, month)
     subject = f"{cfg.email.subject_prefix} {digest_mail.subject(digest)}"
-    args.out.write_text(digest_mail.html(digest), encoding="utf-8")
+    html = digest_mail.html(digest)
+    if len(html.encode()) > GMAIL_CLIP:
+        log.warning("메일이 %dKB 라 Gmail 에서 뒷부분이 접힙니다('전체 메일 보기'로 열림)", len(html.encode()) // 1000)
+    args.out.write_text(html, encoding="utf-8")
     args.out.with_suffix(".txt").write_text(f"{subject}\n\n{digest_mail.text(digest)}", encoding="utf-8")
     print(f"{args.out}: {subject} (목록을 받은 소스 {digest.received}/{digest.sources}곳)")
     if not digest.complete_enough:
