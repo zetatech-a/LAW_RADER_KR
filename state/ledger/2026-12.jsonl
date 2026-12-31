@@ -284,3 +284,4 @@
 {"at": "2026-12-31T00:14:53Z", "run": "52867723740", "source": "assembly_bill", "id": "PRC_9F7772398DB74D65B8FFDBC1CD84EB", "date": "2026-12-30", "sectors": [], "result": "sent"}
 {"at": "2026-12-31T00:14:53Z", "run": "52867723740", "source": "assembly_bill", "id": "PRC_D90DC7BEAD384C0BBC30AE21CF1759", "date": "2026-12-30", "sectors": ["개인정보"], "result": "sent"}
 {"at": "2026-12-31T00:14:53Z", "run": "52867723740", "source": "assembly_bill", "id": "PRC_9CDDA671B49F4288B69EF0DCA631DB", "date": "2026-12-30", "sectors": [], "result": "sent"}
+{"at": "2026-12-31T00:54:25Z", "run": "52874047858", "source": "pipc_notice", "id": "nttId:12784", "date": "2026-12-31", "sectors": ["개인정보"], "result": "sent"}
