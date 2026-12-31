@@ -1,1 +1,22 @@
-{}
+{
+  "fss_press": {
+    "failures": 1,
+    "since": "2026-12-31T05:39:24Z"
+  },
+  "fss_admin_guidance": {
+    "failures": 1,
+    "since": "2026-12-31T05:39:24Z"
+  },
+  "fss_rule_amendment": {
+    "failures": 1,
+    "since": "2026-12-31T05:39:24Z"
+  },
+  "fss_sanction": {
+    "failures": 1,
+    "since": "2026-12-31T05:39:24Z"
+  },
+  "fss_mgmt_notice": {
+    "failures": 1,
+    "since": "2026-12-31T05:39:24Z"
+  }
+}
