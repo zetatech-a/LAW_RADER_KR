@@ -35,6 +35,16 @@ grep -o '<h2>[^<]*' "$D/weekly.html"
 
 Good: `목록을 받은 소스 10/11곳`, `exit=0`, `의견 제출 마감 4건` first (nearest `2026-12-27`, one `날짜 확인 필요` row at the end), then `대부 1건` and the other sectors, `업권을 읽지 못한 글 1건`, and the 90-day decision section. Add `--sectors 대부,저축은행`: the page says `다른 업권의 글 10건은 뺐고`, keeps `대부 1건`, `저축은행 1건`, and `업권을 읽지 못한 글 1건`, and drops the other sectors. Without `--posts` it reads the real sites: leave that to a workflow.
 
+## Sectors named in the body
+
+Reaches: `read` in `src/sectors.py` and `scripts/read_sectors.py`. Opens made-up detail pages with the operating parser. The mail does not use it yet.
+
+```bash
+python scripts/read_sectors.py --posts tests/fixtures/synthetic/sector_bodies.json --only fsc_press --today 2026-12-30; echo "exit=$?"
+```
+
+Good: `저축은행` and `여신전문` with the sentence they stand in, nothing for the post that names a sector only among attendees and attachments, `제목·소스에서 읽음 1, 본문에서만 읽음 1, 읽지 못함 1`, and `exit=0`. Without `--posts` it reads the real sites: read the Monday log of `verify.yml` instead.
+
 ## The digest mail of last week and last month
 
 Reaches: `src/digest.py` (sending day, which week a post belongs to), `src/digest_kinds.py`, `src/digest_mail.py`. Run it without `GEMINI_API_KEY`; the phrases of `src/phrases.py` are covered by `tests/test_phrases.py`. Sends nothing; an empty ledger folder stands in for `state/ledger/`.

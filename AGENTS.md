@@ -23,6 +23,7 @@ python -m src.ledger month                            # this month's sent/skippe
 python -m src.main --dry-run --no-llm                 # collect only: no email, no state change
 python -m src.main --dry-run --debug --only fss_press # one source, verbose
 python -m src.weekly --out weekly.html                # last 7 days by sector + open comment deadlines, one HTML page: lists and notice pages (max 30 per source), no email, no state, no AI; `--sectors 대부,저축은행` keeps those sectors plus every post without one
+python scripts/read_sectors.py --days 5 --only fss_press,fsc_press # sectors named in recent press bodies, each with its words: lists and detail pages, no attachments, email, or state; `verify.yml` runs it every Monday; `--posts <json>` reads a file instead
 python -m src.digest --out digest.html                # the digest mail due today (last Monday-Sunday, plus last month on the first Monday) as .html and .txt: same for everyone, never filtered by sector; sends nothing, only reads state/ledger/; with GEMINI_API_KEY it opens press releases and shows only phrases found word for word in them; exit 3 when today is not the sending day (`--today` picks one)
 ```
 
