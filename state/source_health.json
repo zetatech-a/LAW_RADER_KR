@@ -1,10 +1,10 @@
 {
   "fss_sanction": {
-    "failures": 33,
+    "failures": 34,
     "since": "2027-01-01T00:14:16Z"
   },
   "fss_mgmt_notice": {
-    "failures": 33,
+    "failures": 34,
     "since": "2027-01-01T00:14:16Z"
   }
 }
