@@ -1,0 +1,72 @@
+{"day": "2027-01-01", "source": "fsc_press", "result": "listed"}
+{"day": "2027-01-01", "source": "fsc_legislation", "result": "listed"}
+{"day": "2027-01-01", "source": "fss_press", "result": "listed"}
+{"day": "2027-01-01", "source": "fss_admin_guidance", "result": "listed"}
+{"day": "2027-01-01", "source": "fss_rule_amendment", "result": "listed"}
+{"day": "2027-01-01", "source": "better_reply", "result": "listed"}
+{"day": "2027-01-01", "source": "pipc_notice", "result": "listed"}
+{"day": "2027-01-01", "source": "pipc_press", "result": "listed"}
+{"day": "2027-01-01", "source": "assembly_bill", "result": "listed"}
+{"day": "2027-01-01", "source": "fss_sanction", "result": "unlisted"}
+{"day": "2027-01-01", "source": "fss_mgmt_notice", "result": "unlisted"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_FD3F1698B1A84888BE3BA43613530B", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_803140ACE25647EE98A1E342081229", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_B1FC825729AE4DEC842757F3EDF33F", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_5B88F258A27D4598863A7395FD01D8", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_08353F6576074063AF2EEBF987E0F9", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_F028B633EE7B4AF88DDDFE7CDAA2BD", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_5E44BFC6F3564F8290136BFE54CDB5", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_4A45EBBC987543CC9CF88518BE4CE0", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8815C98F047A4407A7C536C2721563", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_03238DA22E1C41CC92A9E0799F2AD8", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_6700690FF5334EDAA994D0B283FF89", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_5212C4D0680E46B4A51F5480460F1B", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_0FE00498EA8A40D287259E75DDFE7A", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_330E692DCCE8454B87891510A5874E", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8EF28A9494E840D29A6AA2B1535460", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_10D7D7BDBFA449A2916400D521FA33", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_F458769180244A3198CE9573CA2804", "date": "2026-12-31", "sectors": ["보험"], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_D0A2B8EE289F49AD8E4BC65EA1E1C7", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_3731AC3B2EA6424EA0466C5A7516C0", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_90B254BDBDE641429519DB32BBDD57", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_4753DEC1743F420FA7C3DD5C0774E1", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_A0D88597417748219564153ACAE0A5", "date": "2026-12-31", "sectors": ["은행"], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_D914CF0BFFA241B6B12D4069B241AF", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_13A87D253DDF47B4B67414AE4828F4", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_7D55ECCD707B4B79A79094788E6BE0", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_51F7658A63474FDDB49FD0D87F41C6", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_846A61F1DF7B41AF94BB6E246E475E", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8D4E013E4D884EDC8B004DF9C66C4E", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_ADEEAB70DAA54447B8098F1172F128", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8880DEC6FEBB4499B82BEEC78E5AFE", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_A6B2CE59DBDA4C86806E245A869688", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_FD733D52056C4CC6A5DDBD792AA621", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_B6A22EABE31249628362B8ABFBA81F", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_6AEAE6D8A7A8437EA3BEFFF66EE345", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_68A270EB70C147B4B4B5A369951ECF", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_A2DC1BC4A1F8413CB5417F51D43F5C", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_1288382572B343D18A67D14504E953", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_657EF768613148B19C7EA3970BFCAD", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_27A0FC31131B4508ACD7EF3E9AD73B", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_7EDAF03657DF4BE0BF4B5E4085CC51", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_DF610146AAD944AEAC527A9B94A406", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_2DA5DDAA04954E3882EDF5F8A57F4B", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_9FAE286CE27D4087B04128DFFB3594", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_E8E18939A0C442D6AF501691C99E14", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_AAD59BE3F631489AB5AC7B7D83A4F4", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_E8D447859C19461D922F55D504C2AE", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_2EA93F8FC7F94E51A107E5D272C492", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_DDD20D3F6CDD471BA4EFCCB4BC2211", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_56346D6828D742729EEF19FA736CB3", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_E46FC8FD1D0146F5940307FA892C57", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_597DC8D702E74AEEB9D5F7BFAD4434", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_F4A94A4A01F34C93A221A2AEBF5654", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_B9E8047FF17940579B0B633B5AE9F1", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_E5D49CDFE77E4D489C0D3D6A82B290", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_2F80F95716EA40DFBB8D0855ABFF65", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_39FE62950FD5480CAFFA2A10B53262", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_6862F305E7524D6AA56748F7710E86", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_7F834418F6EF46B3BE47BC3B1CE6BA", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8FC91F3E254B4596B6294B518FE589", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_7117D4D36D8A4961959DF3F51D893D", "date": "2026-12-31", "sectors": [], "result": "sent"}
+{"at": "2027-01-01T00:14:50Z", "run": "53059819914", "source": "assembly_bill", "id": "PRC_8895570473EA4E1BB559846A121D9F", "date": "2026-12-31", "sectors": ["상호금융"], "result": "sent"}
