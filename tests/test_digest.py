@@ -409,7 +409,7 @@ def test_the_list_is_read_far_enough_back():
 def test_the_mail_says_that_picked_agencies_do_not_apply_and_where_to_pause():
     made = make([post("fsc_press", "글", "2027-01-05")])
     for shown in (digest_mail.html(made), digest_mail.text(made)):
-        assert "기관 고르기는 매일 보내는 새 글 메일에만 적용" in shown and "수신 기관 설정" not in shown
+        assert "기관 고르기는 매일 보내는 새 글 메일에만 적용" in shown and "기관을 모두 해제한 뒤 저장" in shown and "href" not in shown.split("적용")[-1]
     made.settings_url = 'https://page.example.com/?a=1&b="2'
     assert 'href="https://page.example.com/?a=1&amp;b=&quot;2"' in digest_mail.html(made)
     assert made.settings_url in digest_mail.text(made)

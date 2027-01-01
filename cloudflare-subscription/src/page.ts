@@ -56,7 +56,8 @@ export const INDEX_HTML = `<!doctype html>
         <div id="agencies" class="agencies"></div>
         <p id="pause-note" class="warn" hidden>선택한 기관이 없습니다. 저장하면 모든 알림이 일시중지됩니다.</p>
       </fieldset>
-      <p class="hint">기관 선택은 매일 보내는 새 글 메일에만 적용됩니다. 주간·월간 정리 메일은 모든 기관의 글을 담으며, 모든 알림을 일시중지하면 함께 멈춥니다.</p>
+      <p class="hint">기관 선택은 매일 보내는 새 글 메일에만 적용됩니다. 주간·월간 정리 메일은 모든 기관의 글을 담습니다.</p>
+      <p class="hint">모든 알림을 일시중지하려면 '선택한 기관만 수신'을 고르고 기관을 모두 해제한 뒤 저장하세요. 정리 메일도 함께 멈춥니다.</p>
       <p id="current" class="current"></p>
       <div class="row">
         <button type="submit" class="primary">설정 저장</button>
