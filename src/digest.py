@@ -112,6 +112,7 @@ class Digest:
     sources: int = 0
     problems: list[tuple[str, str]] = field(default_factory=list)
     month: Month | None = None
+    settings_url: str = ""    # 일시중지하는 곳(수신 기관 설정 화면)
 
     @property
     def ahead_days(self) -> int:
@@ -295,6 +296,7 @@ def make(cfg: Config, today: date, *, week_only: bool = False, ledger_dir: Path 
         press = press_to_read(lists, told, (week, month) if month else (week,))
         found = find_phrases(cfg.llm, press, read_bodies(press, {s.key: s for s in cfg.sources}, build_list))
     digest = build(lists, told, today, month, found)
+    digest.settings_url = cfg.email.preferences_url
     html = digest_mail.html(digest)
     if len(html.encode()) > GMAIL_CLIP:
         log.warning("메일이 %dKB 라 Gmail 에서 뒷부분이 접힙니다('전체 메일 보기'로 열림)", len(html.encode()) // 1000)

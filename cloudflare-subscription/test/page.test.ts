@@ -38,6 +38,12 @@ describe("설정 페이지", () => {
     }
   });
 
+  it("기관 선택이 정리 메일에는 적용되지 않고 일시중지는 적용된다고 알린다", async () => {
+    const html = await (await call("GET", "/")).text();
+    expect(html).toContain("기관 선택은 매일 보내는 새 글 메일에만 적용됩니다");
+    expect(html).toContain("모든 알림을 일시중지하면 함께 멈춥니다");
+  });
+
   it("접근성 기본 요소(label·fieldset·legend·aria-live)", async () => {
     const html = await (await call("GET", "/")).text();
     expect(html).toContain('<label for="email">');

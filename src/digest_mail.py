@@ -15,6 +15,7 @@ from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
 from .digest_kinds import ENACTED, NOTICE, PLAN, SANCTION, SANCTION_SOURCES
 from .models import Post
 from .notifier import _AI_NOTICE as AI_NOTICE
+from .notifier import _PREFERENCES_LABEL as PREFERENCES_LABEL
 from .sectors import SECTORS, sectors_of
 
 if TYPE_CHECKING:
@@ -29,6 +30,8 @@ _NO_SECTOR = "업권 이름이 없는 글"
 _LEGEND = ("색이 있는 칸은 제목이나 본문의 대상 문구에 그 업권의 이름이 적혀 있다는 뜻입니다. 색이 없다고 적용되지 않는다는 뜻은 아닙니다.")
 _FOOTER = ("금융위원회·금융감독원·금융규제포털·개인정보보호위원회·의안정보시스템의 게시물을 모아 정리한 메일입니다. "
            "법률 자문이나 해석이 아니며, 판단하시기 전에 원문을 확인하세요.")
+_FOR_EVERYONE = ("모든 기관의 글을 담습니다. 기관 고르기는 매일 보내는 새 글 메일에만 적용되고, "
+                 "모든 알림을 일시중지하면 이 메일도 함께 멈춥니다.")
 _MUTED = "color:#64748b;font-size:12px"
 _CELL = "padding:5px 0;vertical-align:top;border-bottom:1px solid #e2e8f0"
 _NOTHING_AHEAD = "가까운 때에 마감하는 예고가 없습니다."
@@ -120,7 +123,12 @@ def _week_line(digest: Digest) -> str:
 
 
 def _footer(digest: Digest) -> str:
-    return f"{_FOOTER} {AI_NOTICE}" if _has_gist(digest) else _FOOTER
+    return " ".join([_FOOTER, *([AI_NOTICE] if _has_gist(digest) else []), _FOR_EVERYONE])
+
+
+def _settings_link(digest: Digest) -> str:
+    return (f' <a href="{escape(digest.settings_url)}" style="color:#64748b">{PREFERENCES_LABEL}</a>'
+            if digest.settings_url.startswith("https://") else "")
 
 
 def _deadline_note(digest: Digest) -> str:
@@ -301,7 +309,7 @@ def html(digest: Digest) -> str:
             f'<div style="margin:4px 0 0;font-size:13px;color:#cbd5e1">{escape(_month_span(digest.month) if digest.month else _week_line(digest))}</div></td></tr>'
             '<tr><td style="padding:16px 22px;background:#fff;color:#0f172a;font-size:14px;line-height:1.55">'
             f'{"".join(body)}</td></tr><tr><td style="padding:14px 22px;background:#f8fafc;{_MUTED};line-height:1.6">'
-            f"{escape(_footer(digest))}</td></tr></table></div>\n")
+            f"{escape(_footer(digest))}{_settings_link(digest)}</td></tr></table></div>\n")
 
 
 # --- 글자 본문 ------------------------------------------------------------------
@@ -359,4 +367,5 @@ def text(digest: Digest) -> str:
         for label, posts in sanctions:
             for post in posts:
                 lines += [f"- {label}: {post.title}" + (f" ({w})" if (w := _when(post)) else ""), f"  {post.url}"]
-    return "\n".join([*lines, "", *_notes(digest), "", _footer(digest)]) + "\n"
+    link = [f"{PREFERENCES_LABEL}: {digest.settings_url}"] if digest.settings_url.startswith("https://") else []
+    return "\n".join([*lines, "", *_notes(digest), "", _footer(digest), *link]) + "\n"
