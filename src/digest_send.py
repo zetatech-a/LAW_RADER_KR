@@ -17,7 +17,7 @@ state/ 가 아니라 태그에 남기는 까닭: main 에 push 하면 그 사이
 알림이 다시 나갈 수 있다(scripts/push_state.py). `git push` 가 아니라 REST 로 만드는 까닭: 같은
 커밋을 가리키는 태그를 두 번 push 하면 두 번째도 성공으로 끝나 잠금이 되지 않는다.
 
-`all` 은 표시를 만들기 직전에 MAIL_TO **전체**를 구독 서버로 확인한다. 확인하지 못하면 아무에게도 보내지
+`all` 은 목록을 읽기 전과 표시를 만들기 직전에 MAIL_TO **전체**를 구독 서버로 확인한다. 확인하지 못하면 아무에게도 보내지
 않는다. 고른 기관은 보지 않는다(기관 고르기는 매일 메일에만 적용). `owner` 는 구독 서버를 부르지 않는다.
 받는 사람 일부만 넘기면 나머지 구독자가 비활성이 되기 때문이다.
 로그와 예외에 주소를 남기지 않는다(저장소와 실행 로그가 공개다).
@@ -119,6 +119,8 @@ def check_subscription(cfg: Config) -> None:
     """전원에게 보낼 설정이 있는지. 목록을 읽기 전에 본다."""
     if not cfg.subscription.enabled:
         raise NotSent("구독 설정이 꺼져 있어 일시중지한 사람을 가릴 수 없습니다(config.yaml subscription.enabled)")
+    if missing := missing_email_settings(cfg.email):        # 빈 MAIL_TO 로 구독 서버를 부르지 않는다
+        raise NotSent("메일 설정 누락: " + ", ".join(missing))
     if missing := missing_subscription_settings(cfg.subscription, cfg.email):
         raise NotSent("구독 설정 누락: " + ", ".join(missing))
 
@@ -187,6 +189,8 @@ def run(out: Path, today: date, config: str, posts: Path | None = None, ledger_d
         if mark.exists():             # 목록을 읽기 전에 본다
             print(f"발송 표시가 있어 다시 보내지 않습니다({mark.name}).")
             return 0
+        if who == ALL:                # 구독 서버 장애를 목록·AI 에 쓰기 전에 안다. 받는 사람은 표시 직전에 다시 정한다
+            everyone(cfg)
     mail = make(cfg, today, ledger_dir=ledger_dir, posts=posts)
     write(mail, out)
     if not mail.digest.complete_enough:

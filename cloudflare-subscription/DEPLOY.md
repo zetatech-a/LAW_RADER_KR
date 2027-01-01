@@ -267,8 +267,10 @@ npx wrangler d1 execute law-rader-subscription --remote --command "SELECT count(
 - **기본 조치는 `SUBSCRIPTION_REQUIRED=true` 를 유지한 안전 정지입니다.** 메일을 보내지 않고 기다리는 쪽이 원하지 않은 메일을 보내는 쪽보다 안전합니다.
   1. GitHub → Actions → `LAW RADER KR monitor` → **Disable workflow**. 코드 변경 없이 schedule·workflow_dispatch(Cloudflare scheduler 호출 포함)
      실행이 모두 멈춥니다. 필요하면 `law-rader-kr-scheduler` 의 Cron 트리거도 끕니다.
+     **정리 메일은 예약이 따로 있어 이것만으로 멈추지 않습니다.** Repository Variable `DIGEST_AUDIENCE` 를 지우거나 `Digest mail` 워크플로도
+     **Disable workflow** 합니다. `all` 인 채로 두면 D1 을 복구하는 중에도 발송일에 운영 D1 을 동기화하고 전원에게 보냅니다.
   2. 또는 `SUBSCRIPTION_REQUIRED=true` 그대로 `config.yaml` 의 `enabled: false` 를 main 에 반영합니다(별도 승인). main 코드에 보호장치가
-     있을 때만 효과가 있으며, 실행이 시작 직후 실패(exit 1)로 끝나 15분마다 Actions 실패 알림이 옵니다.
+     있을 때만 효과가 있으며, 실행이 시작 직후 실패(exit 1)로 끝나 15분마다 Actions 실패 알림이 옵니다. 정리 메일도 `all` 이면 보내지 않고 실패합니다.
   - 어느 쪽이든 정지 중의 신규 글은 미확정으로 남았다가 재개 후 발송됩니다. 정지가 길어 한 게시판 신규가 50건(의안 75건)을 넘으면 최신 분만 발송됩니다.
 - **재개는 검증된 구독 기능 버전으로만** 합니다. 조건:
   - Python(main): `SUBSCRIPTION_REQUIRED` 가드와 `SUBSCRIPTION_DB_INSTANCE` 검사가 있는 버전(이 문서와 같은 Phase 2.6 이상).
@@ -287,7 +289,7 @@ npx wrangler d1 execute law-rader-subscription --remote --command "SELECT count(
 
 **안전한 코드가 없을 때의 비상 정지(운영자 승인 조치)**
 - 반영할 수 있는 검증된 코드가 없고 발송을 즉시 막아야 하면, 코드와 무관하게 막히는 수단을 씁니다.
-  1. monitor 워크플로 **Disable workflow** + scheduler Cron 트리거 끄기(위 1과 같음).
+  1. monitor 워크플로 **Disable workflow** + scheduler Cron 트리거 끄기 + `DIGEST_AUDIENCE` 지우기(위 1과 같음).
   2. 그래도 발송 가능성이 남으면(예: 누군가 워크플로를 다시 켤 수 있음) **SMTP 자격증명 비활성화**: 발송에 쓰는 Gmail 계정에서
      해당 앱 비밀번호를 삭제하거나, GitHub Secret `SMTP_PASSWORD` 를 지웁니다. 이후 실행은 SMTP 선점검(로그인)에서 멈추고 신규 글은 미확정으로 남습니다.
      같은 앱 비밀번호를 쓰는 다른 용도도 함께 멈추며, 재개하려면 새 앱 비밀번호를 발급해 Secret 을 다시 등록해야 합니다.

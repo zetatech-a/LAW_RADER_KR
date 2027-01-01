@@ -279,10 +279,20 @@ def test_everyone_but_the_paused_gets_the_same_one_mail(tmp_path, world, to_all)
     (msg, to), = SMTP.sent
     assert to == EVERYONE[:2]                       # 기관을 고른 사람도 전체를 받고, 일시중지한 사람은 빠진다
     assert world.tags == {ALL_TAG} and not any(a in msg.as_string() for a in EVERYONE)
-    (asked, steps), = to_all
-    assert asked == EVERYONE                        # 일부만 넘기면 나머지가 비활성이 된다
-    assert "login" in steps and "send" not in steps
-    assert run(tmp_path) == 0 and len(SMTP.sent) == 1 and len(to_all) == 1
+    assert [asked for asked, _ in to_all] == [EVERYONE, EVERYONE]      # 일부만 넘기면 나머지가 비활성이 된다
+    (_, before), (_, last) = to_all
+    assert before == [] and "login" in last and "send" not in last      # 목록을 읽기 전과 표시 직전
+    assert run(tmp_path) == 0 and len(SMTP.sent) == 1 and len(to_all) == 2
+
+
+def test_who_paused_while_the_lists_were_read_is_left_out(tmp_path, monkeypatch, to_all):
+    def resolve(_sub, _email, meta=None):
+        to_all.append(1)
+        paused = EVERYONE[1:] if len(to_all) > 1 else EVERYONE[2:]
+        return [RecipientGroup(None, (), tuple(a for a in EVERYONE if a not in paused)), RecipientGroup(frozenset(), (), tuple(paused))]
+
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", resolve)
+    assert run(tmp_path) == 0 and SMTP.sent[0][1] == EVERYONE[:1]
 
 
 @pytest.mark.parametrize("error", [SubscriptionError("HTTP 503"), RuntimeError("all@example.com")])
@@ -290,9 +300,24 @@ def test_when_the_settings_cannot_be_checked_nobody_gets_it(tmp_path, monkeypatc
     def fail(*_):
         raise error
     monkeypatch.setattr(digest_send, "resolve_recipient_groups", fail)
+    monkeypatch.setattr(digest_send, "make", lambda *_a, **_k: pytest.fail("목록을 읽었다"))
     with pytest.raises(NotSent, match="아무에게도 보내지 않습니다") as stop:
         run(tmp_path)
     assert SMTP.sent == [] and world.tags == set() and "@" not in str(stop.value)
+
+
+def test_a_failure_right_before_sending_also_sends_nothing(tmp_path, monkeypatch, world, to_all):
+    good = digest_send.resolve_recipient_groups
+
+    def second_time_down(*args):
+        if to_all:
+            raise SubscriptionError("HTTP 503")
+        return good(*args)
+
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", second_time_down)
+    with pytest.raises(NotSent, match="아무에게도 보내지 않습니다"):
+        run(tmp_path)
+    assert SMTP.sent == [] and world.tags == set()
 
 
 @pytest.mark.parametrize("name, value", [
