@@ -74,6 +74,7 @@ python -m src.digest --out digest.html                # the digest mail due toda
 - `SUBSCRIBER_HASH_KEY` is fixed after the first sync; never rotate it silently.
 - `scripts/check_subscription_api.py` performs a real sync (it deactivates subscribers missing from the given `MAIL_TO`). Run it only against staging or with explicit owner approval, never in CI.
 - A selected agency filters only the daily new-post mail. The digest mail goes unfiltered to everyone except those who paused; the settings page and the mail say so.
+- `/privacy` and `/terms` (`cloudflare-subscription/src/legal.ts`) say what the code really does: a new table, retention period, or processor changes that text in the same PR. The operator's name and contact are Secrets, never in the repository; without both the pages are 404.
 - Nothing deploys the Worker, D1, or Apps Script automatically; deployments and their Secrets are owner-approved manual steps.
 
 ### Digest mail (README "주간·월간 정리 메일", plan `all-sector-digest-mail`)

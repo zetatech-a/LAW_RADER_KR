@@ -338,6 +338,9 @@ npm run deploy -- --secrets-file .dev.vars
 **운영 `config.yaml` 은 Phase 4E 부터 `subscription.enabled: true` 입니다.** `false` 이면 구독 API 를 부르지 않고 `MAIL_TO` 전원에게 발송하므로,
 되돌리기(전체 발송 복귀)는 D1 에서 선택 설정 0건을 실제로 확인하고, 확인 시점부터 복귀 후까지 설정 저장을 차단하거나 변경 여부를 확실히 통제할 수 있을 때만 검토합니다. 통제할 수 없으면 복귀하지 않고 안전 정지·fix-forward 를 우선합니다.
 
+설정 페이지에는 개인정보 처리방침(`/privacy`)과 이용약관(`/terms`)이 있습니다(`cloudflare-subscription/src/legal.ts`, 초안).
+Worker Secret `OPERATOR_NAME`·`OPERATOR_CONTACT` 를 모두 넣고 배포해야 열리며, 없으면 404이고 링크도 없습니다.
+
 ### 동작 (enabled: true)
 
 1. 보낼 것(신규 또는 의안 재조회 대상)이 있으면 SMTP 선점검 직후, **AI 요약 전에** 구독 API 를

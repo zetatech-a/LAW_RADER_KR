@@ -12,6 +12,9 @@ export interface Env {
   APPS_SCRIPT_URL: string;
   /** Worker ↔ Apps Script 요청 서명 키(Secret, 32자 이상). Apps Script 스크립트 속성과 같은 값. */
   APPS_SCRIPT_SHARED_SECRET: string;
+  /** 처리방침·이용약관에 보일 운영자 이름과 연락처(Secret). 하나라도 없으면 두 페이지가 열리지 않는다. */
+  OPERATOR_NAME?: string;
+  OPERATOR_CONTACT?: string;
 }
 
 const MIN_SECRET_CHARS = 32;

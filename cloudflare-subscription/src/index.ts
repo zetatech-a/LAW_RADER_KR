@@ -1,6 +1,7 @@
 // LAW RADER KR 구독 설정 Worker — 라우터와 정기 정리.
 //
 //   GET  /                          설정 페이지
+//   GET  /privacy, /terms           처리방침·이용약관(운영자 이름과 연락처가 있을 때만)
 //   GET  /app.js, /app.css          페이지 자산
 //   POST /api/otp/request           인증번호 요청(등록 여부와 무관하게 202)
 //   POST /api/otp/verify            인증번호 확인 → 세션 쿠키
@@ -13,7 +14,8 @@ import { handleLogout, handleOtpRequest, handleOtpVerify } from "./auth";
 import type { Env } from "./env";
 import { HttpError, clientIp, error, nowSec, withSecurityHeaders } from "./http";
 import { handleSyncAndResolve } from "./internal";
-import { APP_CSS, APP_JS, INDEX_HTML } from "./page";
+import { type Operator, legalOperator, privacyHtml, termsHtml } from "./legal";
+import { APP_CSS, APP_JS, indexHtml } from "./page";
 import { handleGetPreferences, handlePutPreferences } from "./preferences";
 import { allowInMemory } from "./ratelimit";
 
@@ -22,8 +24,17 @@ type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Re
 const asset = (body: string, type: string): Handler => () =>
   new Response(body, { headers: { "Content-Type": `${type}; charset=utf-8` } });
 
+const html = (body: string) => new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+const legal = (render: (operator: Operator) => string): Handler => (_request, env) => {
+  const operator = legalOperator(env);
+  return operator ? html(render(operator)) : error(404, "not_found");
+};
+
 const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
-  "/": { GET: asset(INDEX_HTML, "text/html") },
+  "/": { GET: (_request, env) => html(indexHtml(legalOperator(env) !== null)) },
+  "/privacy": { GET: legal(privacyHtml) },
+  "/terms": { GET: legal(termsHtml) },
   "/app.js": { GET: asset(APP_JS, "text/javascript") },
   "/app.css": { GET: asset(APP_CSS, "text/css") },
   "/api/otp/request": { POST: handleOtpRequest },
