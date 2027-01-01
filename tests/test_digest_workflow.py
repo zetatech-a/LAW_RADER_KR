@@ -1,4 +1,4 @@
-"""정리 메일 워크플로의 경계 (계획 all-sector-digest-mail U4). 파일만 읽는다."""
+"""정리 메일 워크플로의 경계 (계획 all-sector-digest-mail U4·U5). 파일만 읽는다."""
 import json
 import re
 import subprocess
@@ -16,6 +16,7 @@ ON = FLOW[True]  # YAML 1.1 은 on 을 True 로 읽는다
 JOB = FLOW["jobs"]["digest"]
 STEPS = JOB["steps"]
 DAY = next(s for s in STEPS if s.get("id") == "day")
+FOR_EVERYONE = ("MAIL_TO", "SUBSCRIPTION_API_URL", "SUBSCRIPTION_API_TOKEN", "SUBSCRIBER_HASH_KEY")
 SEND = next(s for s in STEPS if "digest_send" in s.get("run", ""))
 
 
@@ -38,9 +39,19 @@ def test_the_audience_comes_only_from_the_variable_and_the_address_only_from_its
     assert SEND["env"]["DIGEST_AUDIENCE"] == "${{ vars.DIGEST_AUDIENCE }}"
     assert SEND["env"]["DIGEST_TO"] == "${{ secrets.DIGEST_TO }}"
     assert set(re.findall(r"secrets\.(\w+)", TEXT)) == {
-        "DIGEST_TO", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "ASSEMBLY_API_KEY", "GEMINI_API_KEY"}
-    assert "MAIL_TO" not in TEXT and "SUBSCRI" not in TEXT       # 구독자 전원의 주소를 쥐지 않는다
+        "DIGEST_TO", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "ASSEMBLY_API_KEY", "GEMINI_API_KEY",
+        *FOR_EVERYONE}
     assert all("secrets." not in json.dumps(s, ensure_ascii=False) for s in STEPS if s is not SEND)
+
+
+def test_subscribers_are_handed_over_only_when_everyone_gets_it():
+    """켜기 전과 소유자에게만 보낼 때는 구독자의 주소와 구독 비밀값을 쥐지 않는다."""
+    for name in FOR_EVERYONE:
+        assert SEND["env"][name] == f"${{{{ vars.DIGEST_AUDIENCE == 'all' && secrets.{name} || '' }}}}"
+        assert TEXT.count(f"secrets.{name}") == 1
+    settings = {k: v for k, v in SEND["env"].items() if k.startswith(("SUBSCRI", "MAIL_TO"))}
+    monitor = next(s for s in MONITOR["jobs"]["monitor"]["steps"] if "src.main" in s.get("run", ""))["env"]
+    assert set(settings) == {k for k in monitor if k.startswith(("SUBSCRI", "MAIL_TO"))}
 
 
 def test_it_never_pushes_to_main_and_never_blocks_the_operating_run():
@@ -60,6 +71,9 @@ def test_it_never_pushes_to_main_and_never_blocks_the_operating_run():
     ("2027-01-12", "owner", False, False),
     ("2027-02-08", "owner", False, False),   # 설 연휴
     ("2027-02-10", "owner", False, True),
+    ("2027-01-11", "all", False, True),
+    ("2027-01-11", "all", True, False),
+    ("2027-01-12", "all", False, False),
 ])
 def test_the_first_step_lets_only_an_unsent_sending_day_through(tmp_path, today, audience, marked, runs):
     out = tmp_path / "out"
@@ -78,7 +92,7 @@ def test_the_first_step_lets_only_an_unsent_sending_day_through(tmp_path, today,
                    env={"PATH": f"{tools}:/usr/local/bin:/usr/bin:/bin", "AUDIENCE": audience, "GITHUB_REPOSITORY": "o/r", "GITHUB_OUTPUT": str(out)})
     assert ("run=true" in out.read_text()) is runs
     asked = tmp_path / "asked"
-    assert not asked.exists() or asked.read_text() == f"repos/o/r/git/ref/tags/digest-owner/{today}\n"
+    assert not asked.exists() or asked.read_text() == f"repos/o/r/git/ref/tags/{'digest' if audience == 'all' else 'digest-owner'}/{today}\n"
     after = STEPS[STEPS.index(DAY) + 1:]
     assert all("steps.day.outputs.run == 'true'" in s["if"] for s in after)
 

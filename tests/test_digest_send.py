@@ -1,4 +1,4 @@
-"""정리 메일 보내기 (계획 all-sector-digest-mail U4). SMTP 와 GitHub 는 모두 가짜다."""
+"""정리 메일 보내기 (계획 all-sector-digest-mail U4·U5). SMTP 와 GitHub 는 모두 가짜다."""
 import logging
 import smtplib
 import ssl
@@ -13,6 +13,7 @@ from src.config import EmailConfig
 from src.digest import Digest, Mail
 from src.digest_days import last_week
 from src.digest_send import NotSent, SendMark
+from src.subscription import RecipientGroup, SubscriptionError
 
 MONDAY = date(2027, 1, 11)
 TAG = "digest-owner/2027-01-11"
@@ -111,7 +112,7 @@ def test_with_no_audience_only_the_file_is_made(tmp_path, monkeypatch, world, ca
     assert SMTP.steps == [] and world.calls == []
 
 
-@pytest.mark.parametrize("value", ["all", "Owner", "true", "owner,all"])
+@pytest.mark.parametrize("value", ["ALL", "All", "Owner", "true", "owner,all", "everyone"])
 def test_any_other_audience_stops_before_anything_is_read(tmp_path, monkeypatch, world, value):
     monkeypatch.setenv("DIGEST_AUDIENCE", value)
     monkeypatch.setattr(digest_send, "make", lambda *_a, **_k: pytest.fail("목록을 읽었다"))
@@ -238,9 +239,130 @@ def test_the_command_fails_loudly_without_addresses(tmp_path, monkeypatch, capsy
     assert "::error title=정리 메일을 보내지 않음::" in shown and "@" not in shown
 
 
-def test_subscribers_are_never_asked():
+def test_subscribers_are_never_asked_when_only_the_owner_gets_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", lambda *_: pytest.fail("구독 서버를 불렀다"))
+    assert run(tmp_path) == 0 and SMTP.sent[0][1] == [ME]
+
+
+def test_nothing_is_pushed():
     source = (__import__("pathlib").Path(digest_send.__file__)).read_text(encoding="utf-8")
-    assert "from .subscription" not in source and "push_state" not in source.replace("scripts/push_state.py", "")
+    assert "push_state" not in source.replace("scripts/push_state.py", "")
+
+
+# --- 전원에게 (U5) --------------------------------------------------------------
+
+ALL_TAG = "digest/2027-01-11"
+EVERYONE = ["all@example.com", "fss@example.com", "paused@example.com"]
+
+
+@pytest.fixture
+def to_all(monkeypatch):
+    """전체 수신 한 명, 금감원만 고른 한 명, 일시중지한 한 명. 구독 서버가 받은 주소와 부른 때를 남긴다."""
+    asked = []
+
+    def resolve(_sub, email, meta=None):
+        asked.append((list(email.recipients), list(SMTP.steps)))
+        return [RecipientGroup(None, (), (EVERYONE[0],)), RecipientGroup(frozenset({"fss_press"}), ("fss",), (EVERYONE[1],)),
+                RecipientGroup(frozenset(), (), (EVERYONE[2],))]
+
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", resolve)
+    monkeypatch.delenv("DIGEST_TO")
+    for name, value in {"DIGEST_AUDIENCE": "all", "MAIL_TO": ", ".join(EVERYONE), "SUBSCRIPTION_API_URL": "https://api.example.com/x",
+                        "SUBSCRIPTION_API_TOKEN": "t", "SUBSCRIBER_HASH_KEY": "k" * 40, "SUBSCRIPTION_REQUIRED": "true",
+                        "SUBSCRIPTION_PAGE_URL": "https://page.example.com/", "SUBSCRIPTION_DB_INSTANCE": "a" * 32}.items():
+        monkeypatch.setenv(name, value)
+    return asked
+
+
+def test_everyone_but_the_paused_gets_the_same_one_mail(tmp_path, world, to_all):
+    assert run(tmp_path) == 0
+    (msg, to), = SMTP.sent
+    assert to == EVERYONE[:2]                       # 기관을 고른 사람도 전체를 받고, 일시중지한 사람은 빠진다
+    assert world.tags == {ALL_TAG} and not any(a in msg.as_string() for a in EVERYONE)
+    assert [asked for asked, _ in to_all] == [EVERYONE, EVERYONE]      # 일부만 넘기면 나머지가 비활성이 된다
+    (_, before), (_, last) = to_all
+    assert before == [] and "login" in last and "send" not in last      # 목록을 읽기 전과 표시 직전
+    assert run(tmp_path) == 0 and len(SMTP.sent) == 1 and len(to_all) == 2
+
+
+def test_who_paused_while_the_lists_were_read_is_left_out(tmp_path, monkeypatch, to_all):
+    def resolve(_sub, _email, meta=None):
+        to_all.append(1)
+        paused = EVERYONE[1:] if len(to_all) > 1 else EVERYONE[2:]
+        return [RecipientGroup(None, (), tuple(a for a in EVERYONE if a not in paused)), RecipientGroup(frozenset(), (), tuple(paused))]
+
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", resolve)
+    assert run(tmp_path) == 0 and SMTP.sent[0][1] == EVERYONE[:1]
+
+
+@pytest.mark.parametrize("error", [SubscriptionError("HTTP 503"), RuntimeError("all@example.com")])
+def test_when_the_settings_cannot_be_checked_nobody_gets_it(tmp_path, monkeypatch, world, to_all, error):
+    def fail(*_):
+        raise error
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", fail)
+    monkeypatch.setattr(digest_send, "make", lambda *_a, **_k: pytest.fail("목록을 읽었다"))
+    with pytest.raises(NotSent, match="아무에게도 보내지 않습니다") as stop:
+        run(tmp_path)
+    assert SMTP.sent == [] and world.tags == set() and "@" not in str(stop.value)
+
+
+def test_a_failure_right_before_sending_also_sends_nothing(tmp_path, monkeypatch, world, to_all):
+    good = digest_send.resolve_recipient_groups
+
+    def second_time_down(*args):
+        if to_all:
+            raise SubscriptionError("HTTP 503")
+        return good(*args)
+
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", second_time_down)
+    with pytest.raises(NotSent, match="아무에게도 보내지 않습니다"):
+        run(tmp_path)
+    assert SMTP.sent == [] and world.tags == set()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("SUBSCRIPTION_API_URL", ""), ("SUBSCRIPTION_API_TOKEN", ""), ("SUBSCRIBER_HASH_KEY", "short"),
+    ("SUBSCRIPTION_PAGE_URL", ""), ("SUBSCRIPTION_DB_INSTANCE", ""),
+])
+def test_a_missing_setting_stops_before_the_lists_are_read(tmp_path, monkeypatch, to_all, name, value):
+    monkeypatch.setenv(name, value)
+    monkeypatch.setattr(digest_send, "make", lambda *_a, **_k: pytest.fail("목록을 읽었다"))
+    with pytest.raises(NotSent, match="구독 설정 누락"):
+        run(tmp_path)
+    assert SMTP.steps == [] and to_all == []
+
+
+def test_with_subscription_off_nobody_gets_it(tmp_path, monkeypatch, to_all):
+    real = digest_send.load_config
+
+    def off(path):
+        cfg = real(path)
+        cfg.subscription = __import__("dataclasses").replace(cfg.subscription, enabled=False)
+        return cfg
+
+    monkeypatch.setattr(digest_send, "load_config", off)
+    with pytest.raises(NotSent, match="구독 설정이 꺼져"):
+        run(tmp_path)
+    assert SMTP.steps == [] and to_all == []
+
+
+def test_when_everyone_paused_nothing_is_sent(tmp_path, monkeypatch, world, to_all):
+    monkeypatch.setattr(digest_send, "resolve_recipient_groups", lambda *_: [RecipientGroup(frozenset(), (), tuple(EVERYONE))])
+    with pytest.raises(NotSent, match="받을 사람이 없습니다"):
+        run(tmp_path)
+    assert SMTP.sent == [] and world.tags == set()
+
+
+def test_without_recipients_the_subscription_server_is_not_asked(tmp_path, monkeypatch, to_all):
+    monkeypatch.setenv("MAIL_TO", "")
+    with pytest.raises(NotSent, match="메일 설정 누락"):
+        run(tmp_path)
+    assert to_all == [] and SMTP.sent == []
+
+
+def test_the_owner_mark_does_not_stop_the_mail_to_everyone(tmp_path, world, to_all):
+    world.tags.add(TAG)
+    assert run(tmp_path) == 0 and world.tags == {TAG, ALL_TAG}
 
 
 # --- 매일 메일은 그대로 -----------------------------------------------------------

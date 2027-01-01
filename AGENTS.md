@@ -73,12 +73,14 @@ python -m src.digest --out digest.html                # the digest mail due toda
 - Never put recipient addresses, subscriber identifiers (HMAC), or tokens in logs or exception messages; log counts and fixed reason codes only.
 - `SUBSCRIBER_HASH_KEY` is fixed after the first sync; never rotate it silently.
 - `scripts/check_subscription_api.py` performs a real sync (it deactivates subscribers missing from the given `MAIL_TO`). Run it only against staging or with explicit owner approval, never in CI.
+- A selected agency filters only the daily new-post mail. The digest mail goes unfiltered to everyone except those who paused; the settings page and the mail say so.
 - Nothing deploys the Worker, D1, or Apps Script automatically; deployments and their Secrets are owner-approved manual steps.
 
 ### Digest mail (README "주간·월간 정리 메일", plan `all-sector-digest-mail`)
-- Off until the owner turns it on: `python -m src.digest_send` sends only when the repository variable `DIGEST_AUDIENCE` is `owner` and the secret `DIGEST_TO` holds one address. Empty means a file only; any other value fails. Agents never set that variable or secret, never dispatch `digest.yml` while it is set, and never send a test mail.
-- Send at most once a day: the tag `digest-owner/<date>` is created through the REST API right before sending (never with `git push`, which reports success for a second tag on the same commit). Remove it only when surely nobody received the mail; when unsure, keep it and fail.
-- The owner-only stage never calls the subscription API (a sync with part of `MAIL_TO` deactivates everyone else) and never sees `MAIL_TO`.
+- Off until the owner turns it on: `python -m src.digest_send` sends only when the repository variable `DIGEST_AUDIENCE` is `owner` (the one address in the secret `DIGEST_TO`) or `all` (everyone in `MAIL_TO` except those who paused). Empty means a file only; any other value fails. Turning on `all` is a separate owner decision after the settings page is deployed. Agents never set that variable or secret, never dispatch `digest.yml` while it is set, and never send a test mail.
+- Send at most once a day: the tag `digest-owner/<date>` (`digest/<date>` for `all`) is created through the REST API right before sending (never with `git push`, which reports success for a second tag on the same commit). Remove it only when surely nobody received the mail; when unsure, keep it and fail.
+- `owner` never calls the subscription API (a sync with part of `MAIL_TO` deactivates everyone else) and never sees `MAIL_TO`; the workflow hands `MAIL_TO` and the subscription secrets over only for `all`.
+- `all` asks the subscription API about the whole of `MAIL_TO` before the lists are read and again right before the send mark. Subscription off, a missing setting, or any failure sends nothing to anyone. Disabling `monitor.yml` does not stop it: a safe stop also clears `DIGEST_AUDIENCE`. After a partial refusal the tag stays, since the others already have the mail.
 - Everyone gets the same mail, never filtered by sector. A sector mark means the original names that sector; quote only words found in the original, and write no sentence about what applies to whom or what anyone must do.
 
 ### Unverified sources

@@ -6,7 +6,7 @@ name: Digest mail
 #
 # 보내는 날은 월요일이고 공휴일이면 다음 영업일이라, 평일마다 와서 첫 단계가 거른다.
 # 08:13 KST 에 만들고, 못 보냈으면 08:43 과 09~11시의 운영 수집 뒤에 다시 시도한다.
-# 이미 보냈으면(태그 digest-owner/<날짜>) 바로 끝난다. GitHub 예약은 늦거나 빠질 수 있다.
+# 이미 보냈으면(태그 digest-owner/<날짜>, 전원이면 digest/<날짜>) 바로 끝난다. GitHub 예약은 늦거나 빠질 수 있다.
 on:
   schedule:
     - cron: "13 23 * * 0-4"
@@ -61,7 +61,8 @@ jobs:
           python -m src.digest_days > day.txt
           cat day.txt
           if [ -n "$AUDIENCE" ] && grep -q '^run=true' day.txt; then
-            tag="digest-owner/$(sed -n 's/^day=//p' day.txt | tr -d '\r')"
+            case "$AUDIENCE" in all) kind=digest ;; *) kind=digest-owner ;; esac
+            tag="$kind/$(sed -n 's/^day=//p' day.txt | tr -d '\r')"
             if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
               echo "이미 보냄: $tag"
               exit 0
@@ -84,6 +85,14 @@ jobs:
         env:
           DIGEST_AUDIENCE: ${{ vars.DIGEST_AUDIENCE }}
           DIGEST_TO: ${{ secrets.DIGEST_TO }}
+          # 받는 사람 전원의 주소와 구독 비밀값은 전원에게 보낼 때만 넘긴다.
+          MAIL_TO: ${{ vars.DIGEST_AUDIENCE == 'all' && secrets.MAIL_TO || '' }}
+          SUBSCRIPTION_API_URL: ${{ vars.DIGEST_AUDIENCE == 'all' && secrets.SUBSCRIPTION_API_URL || '' }}
+          SUBSCRIPTION_API_TOKEN: ${{ vars.DIGEST_AUDIENCE == 'all' && secrets.SUBSCRIPTION_API_TOKEN || '' }}
+          SUBSCRIBER_HASH_KEY: ${{ vars.DIGEST_AUDIENCE == 'all' && secrets.SUBSCRIBER_HASH_KEY || '' }}
+          SUBSCRIPTION_PAGE_URL: ${{ vars.SUBSCRIPTION_PAGE_URL }}
+          SUBSCRIPTION_REQUIRED: ${{ vars.SUBSCRIPTION_REQUIRED }}
+          SUBSCRIPTION_DB_INSTANCE: ${{ vars.SUBSCRIPTION_DB_INSTANCE }}
           GITHUB_TOKEN: ${{ github.token }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
