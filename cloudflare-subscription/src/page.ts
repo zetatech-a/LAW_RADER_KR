@@ -2,7 +2,7 @@
 // 기관 목록은 하드코딩하지 않고 로그인 후 /api/preferences 의 catalog(D1)로 그린다.
 // 서버 데이터는 textContent 로만 화면에 넣는다(innerHTML 미사용).
 
-export const INDEX_HTML = `<!doctype html>
+const INDEX_TEMPLATE = `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -66,10 +66,17 @@ export const INDEX_HTML = `<!doctype html>
       <p class="hint">저장한 설정은 다음 모니터링 발송부터 적용됩니다. 로그인은 30분 동안 유지됩니다.</p>
     </form>
   </section>
+<!--legal-->
 </main>
 </body>
 </html>
 `;
+
+/** 처리방침과 이용약관이 열려 있을 때만 그 링크를 넣는다. */
+export function indexHtml(withLegal: boolean): string {
+  return INDEX_TEMPLATE.replace("<!--legal-->\n", withLegal
+    ? `  <p class="legal"><a href="/privacy">개인정보 처리방침</a> <a href="/terms">이용약관</a></p>\n` : "");
+}
 
 export const APP_CSS = `:root {
   --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #475569; --line: #e2e8f0;
@@ -123,6 +130,15 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .status.busy { color: var(--muted); }
 .warn { background: var(--warn-bg); color: var(--warn); padding: 10px 12px; border-radius: 6px; font-size: 13px; }
 .current { font-size: 14px; color: var(--muted); }
+.card.wide { max-width: 860px; font-size: 15px; line-height: 1.7; }
+h2 { font-size: 17px; margin: 24px 0 6px; }
+a { color: var(--accent); }
+.legal { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.legal a { margin-right: 12px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13px; line-height: 1.5; }
+th, td { border: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+td:first-child { min-width: 96px; }
 @media (max-width: 420px) { .card { padding: 18px; } .row button { flex: 1 1 100%; } }
 `;
 

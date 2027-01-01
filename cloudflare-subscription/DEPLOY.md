@@ -83,6 +83,19 @@ npx wrangler d1 migrations apply law-rader-subscription --remote
    (`APPS_SCRIPT_URL` 은 8단계 후에 등록합니다.) 모든 Secret 은 32자 이상이어야 하며, 짧으면 해당 기능이 거절됩니다.
    Secret 을 등록하면 새 버전이 즉시 배포됩니다.
 
+### 처리방침과 이용약관 열기 (베타 초대 전)
+글은 `src/legal.ts` 에 있는 **초안**입니다. 먼저 읽고 실제 운영과 맞는지 확인합니다. 특히 Gmail 이 아닌 곳으로 보내거나
+새로 맡기는 곳이 생겼으면 글부터 고칩니다. 맞으면 두 값을 넣습니다. 둘 다 있어야 `/privacy`·`/terms` 가 열리고 설정 페이지에 링크가 나옵니다.
+```bash
+npx wrangler secret put OPERATOR_NAME      # 처리방침에 보일 이름
+npx wrangler secret put OPERATOR_CONTACT   # 요청을 받을 연락처(이메일 주소 등)
+```
+**이 두 값은 페이지에 그대로 공개됩니다.** 저장소와 `wrangler.jsonc` 에는 적지 않습니다.
+닫으려면 `npx wrangler secret delete OPERATOR_NAME` 을 실행합니다.
+
+데이터베이스가 놓인 지역은 `npx wrangler d1 info law-rader-subscription` 으로 볼 수 있습니다. 나라를 확인했으면
+`src/legal.ts` 의 "확인하지 못함"을 고칩니다.
+
 ## 5. workers.dev 설정 페이지 준비
 ```bash
 npx wrangler deploy
@@ -334,6 +347,18 @@ npx wrangler d1 execute law-rader-subscription --remote --command "SELECT count(
   `SUBSCRIPTION_REQUIRED=true` 상태에서는 발송이 멈추므로, 새 D1 마이그레이션 → 점검 스크립트로 새 식별자 확인 → Variable 갱신을 바로 이어서 합니다.
   새 D1 에서는 모든 구독자가 신규(전체 수신)로 시작하므로, 기존에 일시중지·선택 수신이던 사람이 있었다면 사실상 (나) 단계의 기능 폐지와 같습니다 —
   구독자 공지와 `MAIL_TO` 정리를 먼저 합니다.
+- **구독자가 정보를 지워 달라고 할 때:** 순서를 바꾸지 않습니다. 목록에 남아 있으면 다음 발송 때 다시 등록됩니다.
+  ① 구독 중인 주소에서 온 요청인지 확인합니다. ② GitHub Secret `MAIL_TO` 에서 그 주소를 뺍니다.
+  ③ 식별자를 만듭니다. 주소와 키는 물어볼 때 입력하며 명령 기록에 남지 않습니다(키를 입력할 때는 화면에 보이지 않습니다).
+  ```bash
+  python3 -c "import getpass,hashlib,hmac; a=input('주소: ').strip().lower(); k=getpass.getpass('SUBSCRIBER_HASH_KEY: '); print(hmac.new(k.encode(),a.encode('ascii'),hashlib.sha256).hexdigest())"
+  ```
+  ④ 있는지 봅니다. `n` 이 1 이어야 합니다. 0 이면 주소나 키가 틀린 것이므로 멈춥니다.
+  `npx wrangler d1 execute law-rader-subscription --remote --command "SELECT count(*) AS n FROM subscribers WHERE subscriber = '식별자'"`
+  ⑤ 지웁니다. 다른 테이블이 `subscribers` 를 가리키므로 이 순서여야 합니다.
+  `npx wrangler d1 execute law-rader-subscription --remote --command "DELETE FROM sessions WHERE subscriber = '식별자'; DELETE FROM otp_challenges WHERE subscriber = '식별자'; DELETE FROM preferences WHERE subscriber = '식별자'; DELETE FROM subscribers WHERE subscriber = '식별자'"`
+  ⑥ 발송용 Gmail 과 인증번호용 Gmail 의 보낸 메일함에서 그 주소로 간 메일을 지우고, 받아 둔 백업 파일도 지웁니다.
+  ⑦ 시점 복원에는 7일까지 남습니다. 그 사이에 복원하면 ④·⑤를 다시 합니다.
 - **설정 유실(`preference_missing`):** 먼저 Time Travel 이나 export 백업으로 원래 설정을 복원합니다(위 'D1 백업·복구').
   복원할 수 없을 때만, 유실된 구독자를 **일시중지로 복구**하고 본인에게 다시 선택해 달라고 알립니다.
   ① 영향 인원 `SELECT count(*) AS n FROM subscribers WHERE pref_saved = 1 AND subscriber NOT IN (SELECT subscriber FROM preferences)`
