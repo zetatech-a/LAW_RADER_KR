@@ -911,10 +911,37 @@ def send_digest(
                         )
                         budget -= len(a.data)
 
+    deliver(cfg, msg)
+
+    log.info(
+        "메일 발송 완료 → 수신자 %d명 (신규 %d건 / %s %d건)",
+        len(cfg.recipients),
+        total,
+        _UPDATE_HEADING,
+        updates_total,
+    )
+
+
+class DeliveryError(RuntimeError):
+    """발송 실패. nobody 는 **아무도 받지 않은 것이 확실한지**다.
+
+    서버가 메일을 받아들이기 전에 거절한 경우만 True 다. 일부만 거부됐거나 보내는 도중에
+    끊겨 알 수 없으면 False 다 — 다시 보내면 이미 받은 사람이 두 번 받을 수 있다.
+    """
+
+    def __init__(self, message: str, *, nobody: bool):
+        super().__init__(message)
+        self.nobody = nobody
+
+
+def deliver(cfg: EmailConfig, msg: EmailMessage) -> None:
+    """만든 메일을 cfg.recipients 에게 봉투(BCC)로 한 번 보낸다. 실패하면 DeliveryError."""
+    sending = False
     try:
         with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=60) as server:
             server.starttls(context=_smtp_tls_context())
             server.login(cfg.smtp_user, cfg.smtp_password)
+            sending = True
             # 실제 수신자는 to_addrs(봉투)로만 전달 → To 헤더에 노출되지 않아 서로 안 보임.
             # send_message 는 '일부' 수신자만 거부되면 예외 대신 거부목록 dict 를 반환한다
             # (전원 거부 시에는 SMTPRecipientsRefused 예외). 반환값을 무시하면 거부된
@@ -924,24 +951,20 @@ def send_digest(
         # smtplib 예외 문자열에는 수신·발신 주소가 들어간다(SMTPRecipientsRefused 는 거부
         # 주소 dict 자체). 저장소가 공개라 Actions 로그도 공개되므로 종류·응답 코드만 남기고
         # 원래 예외는 체인에서 끊는다.
-        raise RuntimeError(f"SMTP 발송 실패: {_smtp_error_summary(e)}") from None
+        nobody = not sending or isinstance(
+            e, (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError)
+        )
+        raise DeliveryError(f"SMTP 발송 실패: {_smtp_error_summary(e)}", nobody=nobody) from None
 
     if refused:
         # 일부 거부 → 실패로 취급해 state 저장을 막고 다음 실행에 재시도한다.
         # (성공한 수신자에게는 재발송되어 중복될 수 있으나, 알림 누락보다 낫다)
         # 거부된 주소는 싣지 않는다 — 인원과 응답 코드만.
-        raise RuntimeError(
+        raise DeliveryError(
             f"일부 수신자에게 발송 실패(재시도 대상): {len(refused)}명, "
-            f"응답 코드 {_refused_codes(refused)}"
+            f"응답 코드 {_refused_codes(refused)}",
+            nobody=False,
         )
-
-    log.info(
-        "메일 발송 완료 → 수신자 %d명 (신규 %d건 / %s %d건)",
-        len(cfg.recipients),
-        total,
-        _UPDATE_HEADING,
-        updates_total,
-    )
 
 
 def _refused_codes(refused: dict) -> str:

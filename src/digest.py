@@ -26,13 +26,13 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
-from functools import lru_cache
 from pathlib import Path
 
 from . import digest_mail, ledger
 from .backlog_guard import SOURCE_DEFAULT_MAX_AGE_DAYS, parse_post_date
-from .config import load_config
+from .config import Config, load_config
 from .deadlines import Deadline
+from .digest_days import KST, Period, is_send_day, last_month, last_week, monday_of, send_day
 from .digest_kinds import ENACTED, NOTICE, PLAN, REPLY, is_aside, kind_of
 from .models import ASSEMBLY_SOURCE_KEY, Post
 from .phrases import Key, Phrases, key, read_bodies
@@ -42,19 +42,8 @@ from .weekly import MIN_SOURCES, SourceWeek, collect, list_builder
 
 log = logging.getLogger(__name__)
 
-KST = timezone(timedelta(hours=9))
 NOT_TODAY = 3
 GMAIL_CLIP = 102_000
-
-# 월요일이 쉬는 날이면 다음 영업일에 보낸다. 그 판단에 필요한 날만 둔다(월요일과 이어지는 평일).
-# 근거: 「관공서의 공휴일에 관한 규정」 제2조·제3조(시행 2026-05-11), 2027년 월력요항. 해마다 더한다.
-_CLOSED: dict[int, frozenset[date]] = {
-    2026: frozenset(),   # 이 메일을 만든 12월 말부터는 쉬는 월요일이 없다
-    2027: frozenset({
-        date(2027, 2, 8), date(2027, 2, 9), date(2027, 3, 1), date(2027, 5, 3), date(2027, 7, 19),
-        date(2027, 8, 16), date(2027, 10, 4), date(2027, 10, 11), date(2027, 12, 27),
-    }),
-}
 
 # 목록 날짜가 게시일이 아닌 소스. 언제 알린 글인지는 장부로만 안다.
 _DATE_IS_NOT_POSTING = frozenset({*SOURCE_DEFAULT_MAX_AGE_DAYS, ASSEMBLY_SOURCE_KEY})
@@ -68,15 +57,6 @@ AHEAD_DAYS = 14         # '다가오는 날짜'에 싣는 범위
 MONTH_AHEAD_DAYS = 31
 MONTH_PAGES = 40        # 지난달 1일까지 읽을 때의 쪽 수 상한. 금감원 보도자료가 한 달에 100건쯤이다
 _SAME_CONTENT = 60      # 내용 항목이 이보다 짧으면 같아도 묶지 않는다
-
-
-@dataclass(frozen=True)
-class Period:
-    start: date
-    end: date
-
-    def __contains__(self, day: date | None) -> bool:
-        return day is not None and self.start <= day <= self.end
 
 
 @dataclass(frozen=True)
@@ -140,41 +120,6 @@ class Digest:
     @property
     def complete_enough(self) -> bool:
         return bool(self.sources) and self.received >= min(MIN_SOURCES, self.sources)
-
-
-# --- 언제 보내나 --------------------------------------------------------------
-
-def monday_of(day: date) -> date:
-    return day - timedelta(days=day.weekday())
-
-
-@lru_cache(maxsize=None)
-def _closed(year: int) -> frozenset[date]:
-    if year not in _CLOSED:
-        log.warning("%d년 공휴일 표가 없어 쉬는 월요일에도 보냅니다(src/digest.py _CLOSED)", year)
-    return _CLOSED.get(year, frozenset())
-
-
-def send_day(monday: date) -> date:
-    """그 주에 메일을 보내는 날. 월요일이 쉬는 날이면 다음 영업일이다."""
-    day = monday
-    while day in _closed(day.year) or day.weekday() >= 5:
-        day += timedelta(days=1)
-    return day
-
-
-def last_week(day: date) -> Period:
-    monday = monday_of(day)
-    return Period(monday - timedelta(days=7), monday - timedelta(days=1))
-
-
-def last_month(day: date) -> Period | None:
-    """그 주가 이번 달의 첫 월요일로 시작하면 지난달, 아니면 None."""
-    monday = monday_of(day)
-    if monday.day > 7:
-        return None
-    end = monday.replace(day=1) - timedelta(days=1)
-    return Period(end.replace(day=1), end)
 
 
 # --- 어느 주의 글인가 -----------------------------------------------------------
@@ -328,46 +273,61 @@ def build(lists: list[SourceWeek], told: Told, today: date, month: Period | None
 
 # --- 실행 ---------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class Mail:
+    subject: str
+    html: str
+    text: str
+    digest: Digest
+
+
+def make(cfg: Config, today: date, *, week_only: bool = False, ledger_dir: Path | None = None,
+         posts: Path | None = None) -> Mail:
+    """목록을 읽어 ``today`` 에 보낼 메일을 만든다. ``digest.complete_enough`` 가 거짓이면 보내면 안 된다."""
+    week, month = last_week(today), None if week_only else last_month(today)
+    reach = Period(min(week.start, month.start), week.end) if month else week
+    build_list = list_builder(cfg, posts)
+    lists = collect(cfg.sources, build_list, today=today, limit=cfg.fetch.list_limit,
+                    max_pages=MONTH_PAGES if month else cfg.fetch.max_pages, since=read_from(reach, today))
+    told = Told.read(ledger_dir or Path("state") / ledger.DIRNAME)
+    found: dict[Key, Phrases] = {}
+    if cfg.llm.enabled and cfg.llm.api_key:
+        press = press_to_read(lists, told, (week, month) if month else (week,))
+        found = find_phrases(cfg.llm, press, read_bodies(press, {s.key: s for s in cfg.sources}, build_list))
+    digest = build(lists, told, today, month, found)
+    html = digest_mail.html(digest)
+    if len(html.encode()) > GMAIL_CLIP:
+        log.warning("메일이 %dKB 라 Gmail 에서 뒷부분이 접힙니다('전체 메일 보기'로 열림)", len(html.encode()) // 1000)
+    return Mail(f"{cfg.email.subject_prefix} {digest_mail.subject(digest)}", html, digest_mail.text(digest), digest)
+
+
+def write(mail: Mail, out: Path) -> None:
+    """HTML 과, 옆에 같은 이름의 .txt(첫 줄은 제목)."""
+    out.write_text(mail.html, encoding="utf-8")
+    out.with_suffix(".txt").write_text(f"{mail.subject}\n\n{mail.text}", encoding="utf-8")
+    print(f"{out}: {mail.subject} (목록을 받은 소스 {mail.digest.received}/{mail.digest.sources}곳)")
+    if not mail.digest.complete_enough:
+        print(f"목록을 받은 소스가 {MIN_SOURCES}곳보다 적습니다. 이 메일은 보내지 않아야 합니다.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="지난주·지난달 정리 메일을 파일로 만든다(메일을 보내지 않음)")
     parser.add_argument("what", nargs="?", choices=("week",), help="week: 지난주만. 없으면 첫 월요일에 지난달까지")
     parser.add_argument("--out", type=Path, required=True, help="만들 HTML 파일. 옆에 같은 이름의 .txt 도 쓴다")
     parser.add_argument("--config", default="config.yaml")
-    parser.add_argument("--ledger", type=Path, default=Path("state") / ledger.DIRNAME, help="발송 장부 폴더(읽기만 함)")
+    parser.add_argument("--ledger", type=Path, help="발송 장부 폴더(읽기만 함, 기본: state/ledger)")
     parser.add_argument("--posts", type=Path, help="네트워크 대신 읽을 JSON(src/weekly.py 와 같은 모양)")
     parser.add_argument("--today", type=date.fromisoformat, help="보내는 날(기본: 오늘, KST)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     today = args.today or datetime.now(KST).date()
-    due = send_day(monday_of(today))
-    if today != due:
-        print(f"{today}은 보내는 날이 아닙니다. 이번 주에 보내는 날: {due}")
+    if not is_send_day(today):
+        print(f"{today}은 보내는 날이 아닙니다. 이번 주에 보내는 날: {send_day(monday_of(today))}")
         return NOT_TODAY
-
-    cfg = load_config(args.config)
-    week, month = last_week(today), None if args.what == "week" else last_month(today)
-    reach = Period(min(week.start, month.start), week.end) if month else week
-    build_list = list_builder(cfg, args.posts)
-    lists = collect(cfg.sources, build_list, today=today, limit=cfg.fetch.list_limit,
-                    max_pages=MONTH_PAGES if month else cfg.fetch.max_pages, since=read_from(reach, today))
-    told = Told.read(args.ledger)
-    found: dict[Key, Phrases] = {}
-    if cfg.llm.enabled and cfg.llm.api_key:
-        press = press_to_read(lists, told, (week, month) if month else (week,))
-        found = find_phrases(cfg.llm, press, read_bodies(press, {s.key: s for s in cfg.sources}, build_list))
-    digest = build(lists, told, today, month, found)
-    subject = f"{cfg.email.subject_prefix} {digest_mail.subject(digest)}"
-    html = digest_mail.html(digest)
-    if len(html.encode()) > GMAIL_CLIP:
-        log.warning("메일이 %dKB 라 Gmail 에서 뒷부분이 접힙니다('전체 메일 보기'로 열림)", len(html.encode()) // 1000)
-    args.out.write_text(html, encoding="utf-8")
-    args.out.with_suffix(".txt").write_text(f"{subject}\n\n{digest_mail.text(digest)}", encoding="utf-8")
-    print(f"{args.out}: {subject} (목록을 받은 소스 {digest.received}/{digest.sources}곳)")
-    if not digest.complete_enough:
-        print(f"목록을 받은 소스가 {MIN_SOURCES}곳보다 적습니다. 이 메일은 보내지 않아야 합니다.")
-        return 1
-    return 0
+    mail = make(load_config(args.config), today, week_only=args.what == "week", ledger_dir=args.ledger, posts=args.posts)
+    write(mail, args.out)
+    return 0 if mail.digest.complete_enough else 1
 
 
 if __name__ == "__main__":
